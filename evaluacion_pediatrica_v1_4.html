@@ -121,6 +121,75 @@
             .macro-table { grid-template-columns: 1fr 1fr; } 
             .macro-results-footer { grid-template-columns: 1fr; }
         }
+
+        /* --- ESTILOS NUEVA SECCIÓN MICRONUTRIENTES --- */
+    .micro-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+        gap: 12px;
+    }
+
+    .micro-card {
+        background: #ffffff;
+        border: 1px solid #e1e8ed;
+        border-radius: 8px;
+        padding: 12px 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .micro-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 4px 12px rgba(70, 189, 198, 0.15);
+        border-color: var(--secondary);
+    }
+
+    .micro-card::before {
+        content: '';
+        position: absolute;
+        top: 0; left: 0; width: 4px; height: 100%;
+        background-color: #ecf0f1;
+        transition: background-color 0.2s;
+    }
+
+    .micro-card:hover::before {
+        background-color: var(--secondary);
+    }
+
+    .micro-label {
+        font-size: 0.75rem;
+        color: #7f8c8d;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 4px;
+        text-align: center;
+        font-weight: 600;
+    }
+
+    .micro-val {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--primary);
+    }
+
+    .micro-unit {
+        font-size: 0.7rem;
+        color: #95a5a6;
+        font-weight: normal;
+        margin-left: 2px;
+    }
+
+    /* Ajuste para pantallas pequeñas */
+    @media (max-width: 480px) {
+        .micro-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+    }
     </style>
 </head>
 <body>
@@ -493,10 +562,36 @@
         </div>
     </div>
 
+    <div class="card full-width">
+        <h2>💊 Requerimientos de Micronutrientes</h2>
+        
+        <div id="micro-loader" style="text-align: center; color: #999; padding: 20px;">
+            <i class="fas fa-info-circle"></i> Ingrese datos del paciente para ver requerimientos
+        </div>
+
+        <div id="micro-content" style="display: none;">
+            <h3 style="margin-top: 15px; margin-bottom: 10px; color: #46BDC6;">
+                🍎 Vitaminas
+            </h3>
+            <div class="micro-grid" id="gridVitaminas">
+                </div>
+
+            <h3 style="margin-top: 25px; margin-bottom: 10px; color: #46BDC6;">
+    💎 Minerales
+</h3>
+            <div class="micro-grid" id="gridMinerales">
+                </div>
+            
+            <div style="margin-top: 15px; font-size: 0.8rem; color: #888; text-align: right;">
+                * Valores diarios recomendados según edad y sexo.
+            </div>
+        </div>
+    </div>
+
 </div>
 
 <script>
-    // --- 1.1 BASE DE DATOS MINSAL / OMS (Fuente: PDF MINSAL 2018) ---
+
    const DB_MINSAL = {
 
     "M": {   // Sexo Masculino
@@ -1760,9 +1855,6 @@
     }
 };
     
-
-    // Anexo 9: Menores de 1 año (kcal/kg/día)
-    // Índice del array corresponde al mes (0 = 0-1 mes, 11 = 11-12 meses)
     const DB_ENERGIA_MINSAL_INFANT = [
         { M: 113, F: 107 }, // Mes 0
         { M: 104, F: 101 }, // Mes 1
@@ -1778,8 +1870,6 @@
         { M: 81,  F: 79  }  // Mes 11
     ];
 
-    // Anexo 10: Mayores de 1 año (kcal/kg/día)
-    // Se busca por Año cumplido (1 año = índice 1). Datos hasta los 17 años.
     const DB_ENERGIA_MINSAL_CHILD = [
         null, // Placeholder 0 años
         { M: 82, F: 80 }, // 1 año (1.1-2)
@@ -1801,9 +1891,6 @@
         { M: 50, F: 44 }  // 17 años (17.1-18)
     ];
 
-    // --- TABLAS FAO ABREVIADA (SEGUN REQUERIMIENTO USUARIO) ---
-
-    // Menores de 1 año (Organizado por Tipo Alimentación -> Array de meses 0-11)
     const DB_FAO_INFANT_FEED = {
         'LM': [ // Lactancia Materna
             { M: 106, F: 99 }, { M: 98, F: 95 }, { M: 91, F: 90 }, { M: 79, F: 80 }, 
@@ -1822,7 +1909,6 @@
         ]
     };
 
-    // Mayores de 1 año (Indexado por año cumplido: 1 a 17)
     const DB_FAO_CHILD = [
         null, // 0 años (no se usa aqui)
         { M: 82.4, F: 80.1 }, // 1 año
@@ -1844,9 +1930,6 @@
         { M: 50.3, F: 44.1 }  // 17 años
     ];
 
-    // --- DATOS CRECIMIENTO FAO (Gasto Energético por Crecimiento) ---
-    // Rangos en Meses. [Inicio, Fin, Sexo, Ganancia(g/d), Costo(kcal/g)]
-    // Nota: Años convertidos a meses (Ej: 1-2 años = 12-24 meses)
     const DB_FAO_GROWTH_DATA = [
         // < 1 Año (Meses)
         { min: 0, max: 3, sex: 'M', gain: 32.7, cost: 6.0 },
@@ -1899,14 +1982,6 @@
         { min: 204, max: 216, sex: 'F', gain: 0.0, cost: 2.0 }
     ];
 
-    // --- NUEVAS TABLAS DE PROTEÍNA MINSAL (OMS 2007) ---
-    // --- TABLAS DE PROTEÍNA FAO (OMS 2007) ---
-    // Antes llamada incorrectamente Minsal. Esta es la que usa digestibilidad.
-
-
-    // --- TABLAS DE PROTEÍNA ---
-
-    // 1. FAO 2004 (OMS 2007) - USADA EN OPCIÓN FAO
     const DB_PROT_FAO_2007 = {
         infant: [[1, 1.77], [2, 1.50], [3, 1.36], [4, 1.24], [6, 1.14]],
         child: [[0.5, 1.31], [1, 1.14], [1.5, 1.03], [2, 0.97], [3, 0.90], [4, 0.86], [5, 0.85], [6, 0.89], [7, 0.91], [8, 0.92], [9, 0.92], [10, 0.91]],
@@ -1916,9 +1991,6 @@
         }
     };
 
-    // 2. MINSAL (TABLA PROPORCIONADA AHORA)
-    // Formato: [Edad_Limite_Superior, Requerimiento]
-    // Rango 0-0.5 se maneja por lógica < 0.5
     const DB_PROT_MINSAL_RANGES = [
         { max: 0.5, val: 2.2 }, // 0 a 6 meses
         { max: 1.0, val: 1.6 }, // 6 meses a 1 año
@@ -1965,19 +2037,250 @@
         ]
     };
 
+    const DB_Vitaminas = [
+  {
+    "edad": "0-6_meses",
+    "vitaminas": {
+      "Vitamina_A_ug": 400,
+      "Vitamina_D_ug": 10,
+      "Vitamina_E_mEq": 4,
+      "Vitamina_K_ug": 2,
+      "Vitamina_C_mg": 40,
+      "Tiamina_mg": 0.2,
+      "Riboflavina_mg": 0.3,
+      "Niacina_mg": 2,
+      "Vitamina_B6_mg": 0.1,
+      "Folatos_ug": 65,
+      "Vitamina_B12_ug": 0.4,
+      "Acido_Pantotenico_mg": 1.7,
+      "Biotina_ug": 5,
+      "Colina_mg": 125
+    }
+  },
+  {
+    "edad": "7-12_meses",
+    "vitaminas": {
+      "Vitamina_A_ug": 500,
+      "Vitamina_D_ug": 10,
+      "Vitamina_E_mEq": 5,
+      "Vitamina_K_ug": 2.5,
+      "Vitamina_C_mg": 50,
+      "Tiamina_mg": 0.3,
+      "Riboflavina_mg": 0.4,
+      "Niacina_mg": 4,
+      "Vitamina_B6_mg": 0.3,
+      "Folatos_ug": 80,
+      "Vitamina_B12_ug": 0.5,
+      "Acido_Pantotenico_mg": 1.8,
+      "Biotina_ug": 6,
+      "Colina_mg": 150
+    }
+  },
+  {
+    "edad": "1-3_anios",
+    "vitaminas": {
+      "Vitamina_A_ug": 300,
+      "Vitamina_D_ug": 15,
+      "Vitamina_E_mEq": 6,
+      "Vitamina_K_ug": 30,
+      "Vitamina_C_mg": 15,
+      "Tiamina_mg": 0.5,
+      "Riboflavina_mg": 0.5,
+      "Niacina_mg": 6,
+      "Vitamina_B6_mg": 0.5,
+      "Folatos_ug": 150,
+      "Vitamina_B12_ug": 0.9,
+      "Acido_Pantotenico_mg": 2,
+      "Biotina_ug": 8,
+      "Colina_mg": 200
+    }
+  },
+  {
+    "edad": "4-8_anios",
+    "vitaminas": {
+      "Vitamina_A_ug": 400,
+      "Vitamina_D_ug": 15,
+      "Vitamina_E_mEq": 7,
+      "Vitamina_K_ug": 55,
+      "Vitamina_C_mg": 25,
+      "Tiamina_mg": 0.6,
+      "Riboflavina_mg": 0.6,
+      "Niacina_mg": 8,
+      "Vitamina_B6_mg": 0.6,
+      "Folatos_ug": 200,
+      "Vitamina_B12_ug": 1.2,
+      "Acido_Pantotenico_mg": 3,
+      "Biotina_ug": 12,
+      "Colina_mg": 250
+    }
+  },
+  {
+    "edad": "9-13_anios",
+    "vitaminas": {
+      "Vitamina_A_ug": 600,
+      "Vitamina_D_ug": 15,
+      "Vitamina_E_mEq": 11,
+      "Vitamina_K_ug": 60,
+      "Vitamina_C_mg": 45,
+      "Tiamina_mg": 0.9,
+      "Riboflavina_mg": 0.9,
+      "Niacina_mg": 12,
+      "Vitamina_B6_mg": 1,
+      "Folatos_ug": 300,
+      "Vitamina_B12_ug": 1.8,
+      "Acido_Pantotenico_mg": 4,
+      "Biotina_ug": 20,
+      "Colina_mg": 375
+    }
+  },
+  {
+    "edad": "14-18_anios",
+    "vitaminas": {
+      "Vitamina_A_ug": { "ninos": 900, "ninas": 700 },
+      "Vitamina_D_ug": 15,
+      "Vitamina_E_mEq": 15,
+      "Vitamina_K_ug": 75,
+      "Vitamina_C_mg": { "ninos": 75, "ninas": 65 },
+      "Tiamina_mg": { "ninos": 1.2, "ninas": 1 },
+      "Riboflavina_mg": { "ninos": 1.3, "ninas": 1 },
+      "Niacina_mg": { "ninos": 16, "ninas": 14 },
+      "Vitamina_B6_mg": { "ninos": 1.3, "ninas": 1.2 },
+      "Folatos_ug": 400,
+      "Vitamina_B12_ug": 2.4,
+      "Acido_Pantotenico_mg": 5,
+      "Biotina_ug": 25,
+      "Colina_mg": { "ninos": 550, "ninas": 400 }
+    }
+  }
+]
 
 
-    // Referencia simple para FAO antigua (Mantenemos la que tenías para fallback)
-    const DB_PROT_FAO_OLD = [[0, 1.8], [6, 1.4], [12, 1.1], [24, 0.95], [120, 0.85]];
 
-    const DB_CRECIMIENTO = [[0, 110], [3, 95], [6, 85], [12, 30], [24, 20], [60, 10]];
 
-    const DB_PROT_REQS = {
-        'minsal': [[0, 2.0], [6, 1.6], [12, 1.2], [24, 1.0], [120, 0.9]], 
-        'fao': [[0, 1.8], [6, 1.4], [12, 1.1], [24, 0.95], [120, 0.85]]
-    };
+    const DB_Minerales = [
+  {
+    "edad": "0-6_meses",
+    "minerales": {
+      "Calcio_mg": 200,
+      "Fosforo_mg": 100,
+      "Cobre_ug": 200,
+      "Fluor_mg": 0.01,
+      "Yodo_ug": 110,
+      "Hierro_mg": 0.27,
+      "Zinc_mg": 2,
+      "Potasio_g": 0.4,
+      "Sodio_g": 0.12,
+      "Cloro_g": 0.18,
+      "Magnesio_mg": 30,
+      "Selenio_ug": 15,
+      "Cromo_ug": 0.2,
+      "Manganeso_mg": 0.003,
+      "Molibdeno_ug": 2
+    }
+  },
+  {
+    "edad": "7-12_meses",
+    "minerales": {
+      "Calcio_mg": 260,
+      "Fosforo_mg": 275,
+      "Cobre_ug": 220,
+      "Fluor_mg": 0.5,
+      "Yodo_ug": 130,
+      "Hierro_mg": 11,
+      "Zinc_mg": 3,
+      "Potasio_g": 0.7,
+      "Sodio_g": 0.37,
+      "Cloro_g": 0.57,
+      "Magnesio_mg": 75,
+      "Selenio_ug": 20,
+      "Cromo_ug": 5.5,
+      "Manganeso_mg": 0.6,
+      "Molibdeno_ug": 3
+    }
+  },
+  {
+    "edad": "1-3_anios",
+    "minerales": {
+      "Calcio_mg": 700,
+      "Fosforo_mg": 460,
+      "Cobre_ug": 340,
+      "Fluor_mg": 0.7,
+      "Yodo_ug": 90,
+      "Hierro_mg": 7,
+      "Zinc_mg": 3,
+      "Potasio_g": 3,
+      "Sodio_g": 1,
+      "Cloro_g": 1.5,
+      "Magnesio_mg": 80,
+      "Selenio_ug": 20,
+      "Cromo_ug": 11,
+      "Manganeso_mg": 1.2,
+      "Molibdeno_ug": 17
+    }
+  },
+  {
+    "edad": "4-8_anios",
+    "minerales": {
+      "Calcio_mg": 1000,
+      "Fosforo_mg": 500,
+      "Cobre_ug": 440,
+      "Fluor_mg": 1,
+      "Yodo_ug": 90,
+      "Hierro_mg": 10,
+      "Zinc_mg": 5,
+      "Potasio_g": 3.8,
+      "Sodio_g": 1.2,
+      "Cloro_g": 1.9,
+      "Magnesio_mg": 130,
+      "Selenio_ug": 30,
+      "Cromo_ug": 15,
+      "Manganeso_mg": 1.5,
+      "Molibdeno_ug": 22
+    }
+  },
+  {
+    "edad": "9-13_anios",
+    "minerales": {
+      "Calcio_mg": 1300,
+      "Fosforo_mg": 1250,
+      "Cobre_ug": 700,
+      "Fluor_mg": 2,
+      "Yodo_ug": 120,
+      "Hierro_mg": 8,
+      "Zinc_mg": 8,
+      "Potasio_g": 4.5,
+      "Sodio_g": 1.5,
+      "Cloro_g": 2.3,
+      "Magnesio_mg": 240,
+      "Selenio_ug": 40,
+      "Cromo_ug": { "ninos": 25, "ninas": 21 },
+      "Manganeso_mg": { "ninos": 1.9, "ninas": 1.6 },
+      "Molibdeno_ug": 34
+    }
+  },
+  {
+    "edad": "14-18_anios",
+    "minerales": {
+      "Calcio_mg": 1300,
+      "Fosforo_mg": 1250,
+      "Cobre_ug": 890,
+      "Fluor_mg": 3,
+      "Yodo_ug": 150,
+      "Hierro_mg": { "ninos": 11, "ninas": 15 },
+      "Zinc_mg": { "ninos": 11, "ninas": 9 },
+      "Potasio_g": 4.7,
+      "Sodio_g": 1.5,
+      "Cloro_g": 2.3,
+      "Magnesio_mg": { "ninos": 410, "ninas": 360 },
+      "Selenio_ug": 55,
+      "Cromo_ug": { "ninos": 35, "ninas": 24 },
+      "Manganeso_mg": { "ninos": 2.2, "ninas": 1.6 },
+      "Molibdeno_ug": 43
+    }
+  }
+]
 
-    let G_VALS = {
+let G_VALS = {
         pesoActual: 0, pesoIdeal: 0, pesoAR: 0, pesoMax: 0,
         tallaActual: 0, tallaIdeal: 0, tallaAR: 0,
         edadMeses: 0, sexo: 'M',
@@ -2965,6 +3268,7 @@
         let carbG = carbKcal / 4;
         let carbGkg = carbG / peso;
 
+
         // --- ACTUALIZAR UI ---
         document.getElementById('protKcal').innerText = protKcal.toFixed(0);
         document.getElementById('protGkg').innerText = protGkg.toFixed(2);
@@ -2982,6 +3286,127 @@
         document.getElementById('lipGrams').innerText = lipG.toFixed(1);
         document.getElementById('carbGrams').innerText = carbG.toFixed(1);
     }
+
+    // --- LÓGICA NUEVA: MICRONUTRIENTES ---
+
+    /**
+     * Determina la clave de edad para buscar en los JSON de Vitaminas/Minerales
+     */
+    function obtenerRangoEdadKey(meses) {
+        if (meses < 7) return "0-6_meses";
+        if (meses >= 7 && meses < 12) return "7-12_meses";
+        if (meses >= 12 && meses < 48) return "1-3_anios";
+        if (meses >= 48 && meses < 108) return "4-8_anios";
+        if (meses >= 108 && meses < 168) return "9-13_anios";
+        if (meses >= 168) return "14-18_anios";
+        return null;
+    }
+
+    function formatearNombreNutriente(key) {
+        const partes = key.split('_');
+        const unidad = partes.pop();
+        let nombre = partes.join(' ');
+        nombre = nombre.charAt(0).toUpperCase() + nombre.slice(1);
+        return { nombre, unidad };
+    }
+
+    function resolverValorPorSexo(valor, sexoInput) {
+        if (typeof valor === 'number') return valor;
+        if (typeof valor === 'object' && valor !== null) {
+            const keySexo = (sexoInput === 'M') ? 'ninos' : 'ninas';
+            return valor[keySexo] || '-';
+        }
+        return '-';
+    }
+
+    function crearMicroTarjeta(key, rawValue, sexo) {
+        const { nombre, unidad } = formatearNombreNutriente(key);
+        const valorFinal = resolverValorPorSexo(rawValue, sexo);
+
+        return `
+            <div class="micro-card">
+                <span class="micro-label">${nombre}</span>
+                <span class="micro-val">
+                    ${valorFinal}<span class="micro-unit">${unidad}</span>
+                </span>
+            </div>
+        `;
+    }
+
+    /**
+     * Función Principal - AHORA CON VALIDACIÓN DE FECHA
+     */
+    function renderMicronutrientes() {
+        const loader = document.getElementById('micro-loader');
+        const content = document.getElementById('micro-content');
+        const fNacInput = document.getElementById('fNac').value;
+
+        // --- CORRECCIÓN: Si no hay fecha escrita, detenemos todo aquí ---
+        if (!fNacInput) {
+            loader.style.display = 'block';
+            content.style.display = 'none';
+            return; // Salimos de la función
+        }
+
+        // Si hay fecha, procedemos con los cálculos
+        if (!G_VALS || G_VALS.edadMeses === undefined) return;
+
+        const meses = G_VALS.edadMeses;
+        const sexo = G_VALS.sexo;
+        const keyEdad = obtenerRangoEdadKey(meses);
+        
+        const containerVit = document.getElementById('gridVitaminas');
+        const containerMin = document.getElementById('gridMinerales');
+
+        if (!keyEdad) {
+            loader.style.display = 'block';
+            content.style.display = 'none';
+            loader.innerHTML = '<i class="fas fa-exclamation-circle"></i> Edad fuera de rango para micronutrientes';
+            return;
+        }
+
+        const dataVit = DB_Vitaminas.find(r => r.edad === keyEdad);
+        const dataMin = DB_Minerales.find(r => r.edad === keyEdad);
+
+        if (dataVit && dataMin) {
+            loader.style.display = 'none';
+            content.style.display = 'block';
+
+            let htmlVit = '';
+            for (const [key, value] of Object.entries(dataVit.vitaminas)) {
+                htmlVit += crearMicroTarjeta(key, value, sexo);
+            }
+            containerVit.innerHTML = htmlVit;
+
+            let htmlMin = '';
+            for (const [key, value] of Object.entries(dataMin.minerales)) {
+                htmlMin += crearMicroTarjeta(key, value, sexo);
+            }
+            containerMin.innerHTML = htmlMin;
+
+        } else {
+            loader.style.display = 'block';
+            content.style.display = 'none';
+            loader.innerHTML = 'Datos no encontrados para este rango etario.';
+        }
+    }
+
+    // --- LISTENER GLOBAL ---
+    document.addEventListener('DOMContentLoaded', () => {
+        const inputsToWatch = ['fNac', 'fEval', 'sexo', 'switchCorregir', 'semGestacion'];
+        
+        inputsToWatch.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('change', () => setTimeout(renderMicronutrientes, 50)); 
+                el.addEventListener('input', () => setTimeout(renderMicronutrientes, 50));
+            }
+        });
+        
+        // Ejecución inicial
+        setTimeout(renderMicronutrientes, 500);
+    });
+
 
     actualizarVisibilidadFormula();
 </script>
