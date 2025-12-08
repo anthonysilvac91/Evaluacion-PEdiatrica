@@ -576,9 +576,7 @@
             <div class="micro-grid" id="gridVitaminas">
                 </div>
 
-            <h3 style="margin-top: 25px; margin-bottom: 10px; color: #46BDC6;">
-    💎 Minerales
-</h3>
+            <h3 style="margin-top: 25px; margin-bottom: 10px; color: #46BDC6;">💎 Minerales</h3>
             <div class="micro-grid" id="gridMinerales">
                 </div>
             
@@ -590,13 +588,13 @@
 
 </div>
 
-<script>
+<script id="db-module">
 
-   const DB_MINSAL = {
-
-    "M": {   // Sexo Masculino
-        "PE": //LISTO
-        // Peso / Edad 0–60 meses 
+    const DB_MINSAL = {
+ 
+    "M": {   
+        "PE": 
+        
         [
             //[ mes, L, M, S, -2DE, -1DE, Mediana, +1DE, +2DE ]
             [0, 0.3487, 3.3464, 0.14602, 2.5, 2.9, 3.3, 3.9, 4.4],
@@ -1869,7 +1867,7 @@
         { M: 80,  F: 79  }, // Mes 10
         { M: 81,  F: 79  }  // Mes 11
     ];
-
+ 
     const DB_ENERGIA_MINSAL_CHILD = [
         null, // Placeholder 0 años
         { M: 82, F: 80 }, // 1 año (1.1-2)
@@ -1929,7 +1927,7 @@
         { M: 51.6, F: 44.4 }, // 16 años
         { M: 50.3, F: 44.1 }  // 17 años
     ];
-
+  
     const DB_FAO_GROWTH_DATA = [
         // < 1 Año (Meses)
         { min: 0, max: 3, sex: 'M', gain: 32.7, cost: 6.0 },
@@ -2037,7 +2035,44 @@
         ]
     };
 
-    const DB_Vitaminas = [
+    const DB_CRECIMIENTO = [
+        [0, 110], [3, 95], [6, 85], [12, 30], [24, 20], [60, 10]];
+
+    const DB_PROT_REQS = {
+        minsal: [
+            // 0 a 6 meses (0.5 años) -> 2.2 g/kg
+            { desde: 0,   hasta: 6,   valor: 2.2 }, 
+            
+            // 6 a 12 meses (1 año) -> 1.6 g/kg
+            { desde: 6,   hasta: 12,  valor: 1.6 }, 
+            
+            // 1 a 6 años (12 a 72 meses) -> 1.2 g/kg
+            // (En el funcional: rangos 1-3 y 4-6 ambos tienen valor 1.2)
+            { desde: 12,  hasta: 72,  valor: 1.2 }, 
+            
+            // 6 a 14 años (72 a 168 meses) -> 1.0 g/kg
+            // (En el funcional: rangos 7-10 y 11-14 ambos tienen valor 1.0)
+            { desde: 72,  hasta: 168, valor: 1.0 }, 
+            
+            // 14 a 18 años (168 a 216 meses) -> 0.9 g/kg
+            { desde: 168, hasta: 216, valor: 0.9 }, 
+            
+            // 18 a 21 años (216 a 252 meses) -> 0.8 g/kg
+            { desde: 216, hasta: 252, valor: 0.8 }  
+        ],
+        
+        // Tabla FAO (Se deja igual como referencia alternativa)
+        fao: [
+            { desde: 0,   hasta: 3,   valor: 1.8 },
+            { desde: 3,   hasta: 6,   valor: 1.6 },
+            { desde: 6,   hasta: 12,  valor: 1.4 },
+            { desde: 12,  hasta: 24,  valor: 1.1 },
+            { desde: 24,  hasta: 60,  valor: 1.0 },
+            { desde: 60,  hasta: 120, valor: 0.85 }
+        ]
+    };
+
+    const DB_VITAMINAS = [
   {
     "edad": "0-6_meses",
     "vitaminas": {
@@ -2154,10 +2189,7 @@
   }
 ]
 
-
-
-
-    const DB_Minerales = [
+    const DB_MINERALES = [
   {
     "edad": "0-6_meses",
     "minerales": {
@@ -2280,1136 +2312,1761 @@
   }
 ]
 
-let G_VALS = {
-        pesoActual: 0, pesoIdeal: 0, pesoAR: 0, pesoMax: 0,
-        tallaActual: 0, tallaIdeal: 0, tallaAR: 0,
-        edadMeses: 0, sexo: 'M',
-        kcalTotal: 0,
-        pesoUsado: 0
-    };
+</script>
 
-    // Inicialización
-    document.getElementById('fEval').valueAsDate = new Date();
-    
-    // --- 2. UTILIDADES ---
-    
-    function toggleCorreccion() {
-        const check = document.getElementById('switchCorregir').checked;
-        const panel = document.getElementById('panelExtras');
-        if (check) {
-            panel.classList.add('active');
-        } else {
-            panel.classList.remove('active');
-            document.getElementById('semGestacion').value = '';
-            document.getElementById('edadCorregida').value = '';
-        }
-        calcularTodo();
+<script id="utils-module">
+// ------------------------------------------------------------
+// Diferencia entre fecha evaluación y fecha de nacimiento (años, meses, días)
+// ------------------------------------------------------------
+function getDateDiff(startDate, endDate) {
+    let years = endDate.getFullYear() - startDate.getFullYear();
+    let months = endDate.getMonth() - startDate.getMonth();
+    let days = endDate.getDate() - startDate.getDate();
+
+    if (days < 0) {
+        months--;
+        let prevMonth = new Date(endDate.getFullYear(), endDate.getMonth(), 0);
+        days += prevMonth.getDate();
     }
 
-    function getDateDiff(startDate, endDate) {
-        let years = endDate.getFullYear() - startDate.getFullYear();
-        let months = endDate.getMonth() - startDate.getMonth();
-        let days = endDate.getDate() - startDate.getDate();
-
-        if (days < 0) {
-            months--;
-            let prevMonth = new Date(endDate.getFullYear(), endDate.getMonth(), 0);
-            days += prevMonth.getDate();
-        }
-        if (months < 0) {
-            years--;
-            months += 12;
-        }
-        return { years, months, days };
+    if (months < 0) {
+        years--;
+        months += 12;
     }
 
-    function interpolar(tabla, valorX) {
-        if (!tabla) return 0;
-        if (valorX <= tabla[0][0]) return tabla[0][1];
-        if (valorX >= tabla[tabla.length-1][0]) return tabla[tabla.length-1][1];
+    return { years, months, days };
+}
 
-        for (let i = 0; i < tabla.length - 1; i++) {
-            let x1 = tabla[i][0], y1 = tabla[i][1];
-            let x2 = tabla[i+1][0], y2 = tabla[i+1][1];
-            if (valorX >= x1 && valorX <= x2) {
-                return y1 + ( (valorX - x1) * (y2 - y1) / (x2 - x1) );
-            }
+// ------------------------------------------------------------
+// Interpolación lineal entre dos puntos en una tabla
+// ------------------------------------------------------------
+
+function interpolar(tabla, valorX) {
+    if (!Array.isArray(tabla) || tabla.length === 0) return 0;
+
+    // Si es menor que el primer valor, devolver el mínimo
+    if (valorX <= tabla[0][0]) return tabla[0][1];
+
+    // Si es mayor que el último valor, devolver el máximo
+    const lastIndex = tabla.length - 1;
+    if (valorX >= tabla[lastIndex][0]) return tabla[lastIndex][1];
+
+    // Buscar intervalo x1 <= X <= x2
+    for (let i = 0; i < lastIndex; i++) {
+        let [x1, y1] = tabla[i];
+        let [x2, y2] = tabla[i + 1];
+
+        if (valorX >= x1 && valorX <= x2) {
+            // Interpolación lineal
+            return y1 + ((valorX - x1) * (y2 - y1) / (x2 - x1));
         }
-        return 0;
     }
 
-    // --- 2B. UTILIDADES DE BÚSQUEDA Y CÁLCULO EXACTO ---
+    return 0; // fallback en caso de no encontrar intervalo (no debería ocurrir)
+}
 
-    // Busca la fila exacta en la BD. 
-    // Para Edad: busca el mes exacto. 
-    // Para P/T: busca la talla redondeada al 0.5 más cercano (estándar clínico).
-    function buscarLMS(tabla, valorBusqueda, esTalla = false) {
-        if (!tabla) return null;
-        
-        let valor = valorBusqueda;
-        
-        if (esTalla) {
-            valor = Math.round(valor * 2) / 2;
-        } else {
-            valor = Math.floor(valor); 
-        }
+// ------------------------------------------------------------
+// Buscar fila LMS según edad o talla
+// ------------------------------------------------------------
 
-        const fila = tabla.find(row => row[0] === valor);
-        
-        if (fila) {
-            // Mapeo completo de columnas según estructura del array
-            // [ Mes, L, M, S, -2DE, -1DE, Mediana, +1DE, +2DE, (+3DE solo en IMC) ]
-            return { 
-                L: fila[1], 
-                M: fila[2], 
+function buscarLMS(tabla, valorBusqueda, esTalla = false) {
+    if (!tabla) return null;
+
+    let valor = valorBusqueda;
+
+    // Redondeo estándar para Peso/Talla
+    if (esTalla) {
+        valor = redondearTallaPT(valorBusqueda);
+    }
+
+    // Buscar fila exacta
+    for (let fila of tabla) {
+        if (fila[0] === valor) {
+            return {
+                x: fila[0],
+                L: fila[1],
+                M: fila[2],
                 S: fila[3],
-                SD2neg: fila[4], // -2DE
-                SD1neg: fila[5], // -1DE
-                Mediana: fila[6], // Mediana (Para mostrar en Media)
-                SD1: fila[7],    // +1DE
-                SD2: fila[8],    // +2DE
-                SD3: fila[9]     // +3DE (Puede ser undefined si no es IMC)
+                SD2neg: fila[4],
+                SD1neg: fila[5],
+                Mediana: fila[6],
+                SD1: fila[7],
+                SD2: fila[8]
             };
         }
-        return null;
-    }
-    // Fórmula Z-Score: [(y/M)^L - 1] / (S * L)
-    // Fuente: MINSAL 2018, Pág 9
-    function calcularZ(y, L, M, S) {
-        if (y <= 0 || M <= 0 || S <= 0) return 0;
-        if (L === 0) return Math.log(y / M) / S;
-        return (Math.pow((y / M), L) - 1) / (L * S);
     }
 
-    // Determina Criterio y Diagnóstico según tus reglas específicas
-    // Fuente criterios: MINSAL 2018, Pág 8 y 9
-    // function evaluarEstadoNutricional(z, indicador) {
-    //     let criterio = "";
-    //     let diagnostico = "";
-    //     let claseColor = "";
+    return null; // Si no se encuentra una fila exacta
+}
 
-    //     // Lógica de Criterio (Etiqueta de Rango)
-    //     if (z <= -2) {
-    //         criterio = "-2DE";
-    //         diagnostico = "Desnutrición";
-    //         claseColor = "status-danger";
-    //     } 
-    //     else if (z > -2 && z <= -1) {
-    //         criterio = "-1DE";
-    //         diagnostico = "Riesgo de Desnutrición";
-    //         claseColor = "status-alert";
-    //     } 
-    //     else if (z > -1 && z < 1) {
-    //         criterio = "Mediana";
-    //         diagnostico = "Normal";
-    //         claseColor = "status-normal";
-    //     } 
-    //     else if (z >= 1 && z < 2) {
-    //         criterio = "+1DE";
-    //         diagnostico = "Sobrepeso";
-    //         claseColor = "status-alert";
-    //     } 
-    //     else if (z >= 2 && z < 3) {
-    //         criterio = "+2DE";
-    //         diagnostico = "Obesidad";
-    //         claseColor = "status-danger";
-    //     } 
-    //     else if (z >= 3) {
-    //         criterio = "+3DE";
-    //         diagnostico = "Obesidad Severa";
-    //         claseColor = "status-danger";
-    //     }
 
-        // Nueva lógica de comparación directa contra columnas
-    function evaluarPorColumnas(valor, row, indicador) {
-        let criterio = "";
-        let diagnostico = "";
-        let claseColor = "";
+// ------------------------------------------------------------
+// Cálculo de Z-Score usando el método LMS
+// ------------------------------------------------------------
 
-        // Reglas solicitadas:
-        
-        // 1. Menor o igual a -2DE
-        if (valor <= row.SD2neg) {
-            criterio = "-2DE";
-            // Asignación de diagnóstico clínico compatible
-            diagnostico = (indicador === 'TE') ? "Talla Baja" : "Desnutrición";
+function calcularZ(y, L, M, S) {
+    if (!y || !M || !S) return 0;
+
+    if (L === 0) {
+        // Caso especial: crecimiento log-normal
+        return Math.log(y / M) / S;
+    }
+
+    return (Math.pow(y / M, L) - 1) / (L * S);
+}
+
+// ------------------------------------------------------------
+// Evaluación de criterio nutricional por percentiles
+// ------------------------------------------------------------
+
+function evaluarPorColumnas(yValue, lms, indicador) {
+    if (!lms) {
+        return {
+            criterio: "-",
+            diagnostico: "Pendiente",
+            claseColor: ""
+        };
+    }
+
+    const SD2neg = lms.SD2neg;
+    const SD1neg = lms.SD1neg;
+    const SD1 = lms.SD1;
+    const SD2 = lms.SD2;
+
+    let criterio = "";
+    let diagnostico = "";
+    let claseColor = "";
+
+    // --- Determinación del criterio por columnas (CORREGIDO: Unificando rango central) ---
+    if (yValue < SD2neg) criterio = "-2DE";
+    else if (yValue >= SD2neg && yValue < SD1neg) criterio = "-1DE";
+    // Rango central: Valor entre -1DE (incluido) y +1DE (excluido)
+    else if (yValue >= SD1neg && yValue < SD1) criterio = "Mediana"; 
+    else if (yValue >= SD1 && yValue < SD2) criterio = "+1DE";
+    else criterio = "+2DE";
+
+    // Lógica especial para IMC (que tiene +3DE)
+    if (indicador === 'IMC' && lms.SD3 !== undefined && yValue >= lms.SD3) {
+        criterio = "+3DE";
+    }
+
+    // --- Diagnóstico clínico general (Ahora basado en las etiquetas corregidas) ---
+    switch (criterio) {
+        case "-2DE":
+            diagnostico = "Bajo";
             claseColor = "status-danger";
-        }
-        // 2. Mayor a -2DE y menor o igual a -1DE
-        else if (valor > row.SD2neg && valor <= row.SD1neg) {
-            criterio = "-1DE";
-            diagnostico = (indicador === 'TE') ? "Talla Normal Baja" : "Riesgo Desnutrición";
+            break;
+        case "-1DE":
+            diagnostico = "Riesgo Bajo";
             claseColor = "status-alert";
-        }
-        // 3. Mayor a -1DE y menor a +1DE
-        else if (valor > row.SD1neg && valor < row.SD1) {
-            criterio = "Normal";
+            break;
+        case "Mediana": 
             diagnostico = "Normal";
             claseColor = "status-normal";
-        }
-        // 4. Mayor o igual a +1DE y menor a +2DE
-        else if (valor >= row.SD1 && valor < row.SD2) {
-            criterio = "+1DE";
-            diagnostico = (indicador === 'TE') ? "Talla Normal Alta" : "Sobrepeso";
+            break;
+        case "+1DE":
+            diagnostico = "Riesgo Alto";
             claseColor = "status-alert";
-        }
-        // 5. Mayor o igual a +2DE
-        else if (valor >= row.SD2) {
-            // CASO ESPECIAL IMC: Revisar si existe +3DE y si lo supera
-            if (indicador === 'IMC' && row.SD3 !== undefined && valor >= row.SD3) {
-                criterio = "+3DE";
-                diagnostico = "Obesidad Severa";
-                claseColor = "status-danger";
-            } else {
-                criterio = "+2DE";
-                diagnostico = (indicador === 'TE') ? "Talla Alta" : "Obesidad";
-                claseColor = "status-danger";
-            }
+            break;
+        case "+2DE":
+        case "+3DE": // Las clasificaciones clínicas de Alto y Obesidad Severa son Alto/Danger
+            diagnostico = (criterio === "+3DE") ? "Obesidad Severa" : "Alto";
+            claseColor = "status-danger";
+            break;
+    }
+    
+    // Ajustes específicos de diagnóstico (P/E, T/E, P/T)
+    if (indicador === 'TE' && diagnostico === 'Bajo') diagnostico = 'Talla Baja';
+    if (indicador === 'TE' && diagnostico === 'Riesgo Bajo') diagnostico = 'Talla Normal Baja';
+    if (indicador === 'TE' && diagnostico === 'Riesgo Alto') diagnostico = 'Talla Normal Alta';
+    if (indicador === 'TE' && diagnostico === 'Alto') diagnostico = 'Talla Alta';
+    
+    if ((indicador === 'PT' || indicador === 'IMC') && diagnostico === 'Alto') diagnostico = 'Obesidad';
+    if ((indicador === 'PT' || indicador === 'IMC') && diagnostico === 'Riesgo Alto') diagnostico = 'Sobrepeso';
+    if ((indicador === 'PT' || indicador === 'IMC') && diagnostico === 'Bajo') diagnostico = 'Desnutrición';
+
+    return { criterio, diagnostico, claseColor };
+}
+
+// ------------------------------------------------------------
+// Redondeo de talla al 0.5 más cercano (uso PT)
+// ------------------------------------------------------------
+function redondearTallaPT(valorCm) {
+    if (!valorCm || isNaN(valorCm)) return 0;
+    return Math.round(valorCm * 2) / 2;
+}
+
+
+
+
+</script>
+
+<script id="edad-module">
+
+// ------------------------------------------------------------
+// Obtener fechas desde el DOM
+// ------------------------------------------------------------
+
+function obtenerFechas() {
+    const fNacVal = document.getElementById('fNac').value;
+    const fEvalVal = document.getElementById('fEval').value;
+
+    if (!fNacVal || !fEvalVal) {
+        return { fNac: null, fEval: null, valido: false };
+    }
+
+    // Se agrega "T00:00:00" para evitar desajustes por zona horaria
+    const fNac = new Date(fNacVal + "T00:00:00");
+    const fEval = new Date(fEvalVal + "T00:00:00");
+
+    if (isNaN(fNac.getTime()) || isNaN(fEval.getTime())) {
+        return { fNac: null, fEval: null, valido: false };
+    }
+
+    return { fNac, fEval, valido: true };
+}
+
+// ------------------------------------------------------------
+// EDAD: Calcular edad cronológica
+// ------------------------------------------------------------
+
+function calcularEdadCronologica(fNac, fEval) {
+    const diff = getDateDiff(fNac, fEval);  // función del utils-module
+
+    const texto = `${diff.years} años, ${diff.months} meses, ${diff.days} días`;
+
+    const edadMeses = diff.years * 12 + diff.months;
+
+    return {
+        texto,
+        years: diff.years,
+        months: diff.months,
+        days: diff.days,
+        edadMeses
+    };
+}
+
+// ------------------------------------------------------------
+// Bloquear o habilitar switch de prematuridad
+// ------------------------------------------------------------
+
+function bloquearSwitchPrematuro(edadAnios) {
+
+    // 1) Si tiene 1 año o más → NO se aplica edad corregida
+    if (edadAnios >= 1) {
+        return {
+            permitirPrematuro: false,  // switch se bloquea
+            forzarOff: true            // y se apaga si estuviera activado
+        };
+    }
+
+    // 2) Si es menor de 1 año → switch habilitado
+    return {
+        permitirPrematuro: true,
+        forzarOff: false
+    };
+}
+
+// ------------------------------------------------------------
+// Calcular edad corregida en prematuros
+// ------------------------------------------------------------
+
+function calcularEdadCorregida(fNac, fEval, semanasGestacion) {
+
+    if (!semanasGestacion || semanasGestacion >= 40) {
+        // No aplica corrección
+        return {
+            texto: "",
+            edadMesesCorregidos: null,
+            diasCorregidos: 0,
+            valido: false
+        };
+    }
+
+    const semanasPrematurez = 40 - semanasGestacion;
+    const diasPrematurez = semanasPrematurez * 7;
+
+    // Edad cronológica en milisegundos
+    const edadMs = fEval.getTime() - fNac.getTime();
+
+    // Restar prematurez
+    const edadCorregidaMs = edadMs - (diasPrematurez * 24 * 60 * 60 * 1000);
+
+    if (edadCorregidaMs < 0) {
+        // Caso extremo: fecha corregida aún negativa → no válido
+        return {
+            texto: "Aún no se cumple la edad corregida",
+            edadMesesCorregidos: 0,
+            diasCorregidos: 0,
+            valido: false
+        };
+    }
+
+    const fechaCorregida = new Date(edadCorregidaMs);
+
+    // Obtener diff usando utils.getDateDiff
+    const diff = getDateDiff(new Date(0), fechaCorregida);
+
+    const texto = `${diff.years * 12 + diff.months} meses, ${diff.days} días (corregida)`;
+
+    return {
+        texto,
+        edadMesesCorregidos: diff.years * 12 + diff.months,
+        diasCorregidos: diff.days,
+        valido: true
+    };
+}
+
+// ------------------------------------------------------------
+// Decidir qué edad usar para los cálculos
+// ------------------------------------------------------------
+
+function obtenerEdadParaCalculo(edadCronoMeses, edadCorrMeses, usarCorregida) {
+
+    // 1) Si el usuario NO activó prematuridad:
+    if (!usarCorregida) {
+        return {
+            edadUsadaMeses: edadCronoMeses,
+            tipoEdad: "cronológica"
+        };
+    }
+
+    // 2) Si el usuario activó prematuridad PERO no hay edad corregida válida:
+    if (edadCorrMeses === null || edadCorrMeses < 0) {
+        return {
+            edadUsadaMeses: edadCronoMeses,
+            tipoEdad: "cronológica"
+        };
+    }
+
+    // 3) Caso válido: prematuro + corregida válida
+    return {
+        edadUsadaMeses: edadCorrMeses,
+        tipoEdad: "corregida"
+    };
+}
+
+// ------------------------------------------------------------
+// Función principal - Procesar edad completa
+// ------------------------------------------------------------
+
+function procesarEdad() {
+    // 1) Obtener fechas
+    const fechas = obtenerFechas();
+    if (!fechas.valido) {
+        return { ok: false, mensajeError: "Debe ingresar fecha de nacimiento y de evaluación." };
+    }
+
+    const { fNac, fEval } = fechas;
+
+    // 2) Edad cronológica
+    const edadCrono = calcularEdadCronologica(fNac, fEval);
+
+    // 3) Control de switch prematuro
+    const controlPrematuro = bloquearSwitchPrematuro(edadCrono.years);
+
+    // --- CORRECCIÓN DE ID AQUÍ (switchCorregir) ---
+    const switchEl = document.getElementById('switchCorregir');
+    const switchPrematuro = switchEl ? switchEl.checked : false;
+
+    // Si debe apagarse por regla clínica
+    const usarPrematuro = controlPrematuro.forzarOff ? false : switchPrematuro;
+
+    // 4) Edad corregida (solo si switch ON)
+    let edadCorr = { texto: "", edadMesesCorregidos: null, valido: false };
+
+    if (usarPrematuro) {
+        // --- CORRECCIÓN DE ID AQUÍ (semGestacion) ---
+        const elSem = document.getElementById('semGestacion');
+        const semanasGestacion = elSem ? parseInt(elSem.value) : null;
+        edadCorr = calcularEdadCorregida(fNac, fEval, semanasGestacion);
+    }
+
+    // 5) Determinar qué edad usar
+    const edadFinal = obtenerEdadParaCalculo(
+        edadCrono.edadMeses,
+        edadCorr.edadMesesCorregidos,
+        usarPrematuro
+    );
+
+    return {
+        ok: true,
+        mensajeError: "",
+        edadCronoTexto: edadCrono.texto,
+        edadCronoMeses: edadCrono.edadMeses,
+        edadCorregidaTexto: edadCorr.texto,
+        edadCorregidaMeses: edadCorr.edadMesesCorregidos,
+        edadUsadaMeses: edadFinal.edadUsadaMeses,
+        tipoEdadUsada: edadFinal.tipoEdad,
+        controlPrematuro
+    };
+}
+
+
+
+
+
+ 
+</script>
+
+<script id="antropometria-module">
+// ------------------------------------------------------------
+// Leer valores desde el DOM
+// ------------------------------------------------------------
+function leerAntropometria() {
+    // Helper para parsear floats
+    const p = (id) => {
+        const val = document.getElementById(id).value;
+        return val ? parseFloat(val) : 0;
+    };
+
+    return { 
+        peso: p('peso'), 
+        talla: p('talla'), 
+        cb: p('cBraquial'), 
+        cintura: p('cCintura'),
+        rodilla: p('altRodilla') // Agregamos Rodilla aquí
+    };
+}
+
+// ------------------------------------------------------------
+// Calcular IMC
+// ------------------------------------------------------------
+function calcularIMC(peso, tallaCm) {
+    if (!peso || !tallaCm || tallaCm === 0) return null;
+    const tallaM = tallaCm / 100;
+    return parseFloat((peso / (tallaM * tallaM)).toFixed(2));
+}
+
+// ------------------------------------------------------------
+// Validar valores
+// ------------------------------------------------------------
+function validarAntropometria(datos) {
+    // Si necesitas validaciones estrictas, agrégalas aquí.
+    // Por ahora retornamos ok si al menos hay algo, o siempre true para permitir datos parciales
+    return { ok: true, errores: [] };
+}
+
+// ------------------------------------------------------------
+// NUEVA FUNCIÓN: Calcular Estimaciones (Peso/Talla AR y MUAC)
+// Fórmulas extraídas de tu archivo funcional
+// ------------------------------------------------------------
+function procesarEstimaciones(ANTRO, sexo) {
+    let res = {
+        muac: 0,
+        tallaAR: 0,
+        pesoAR: 0
+    };
+
+    // 1. MUAC (Solo pasamos el dato si existe)
+    if (ANTRO.cb > 0) res.muac = ANTRO.cb;
+
+    // 2. Estimaciones por Altura de Rodilla
+    if (ANTRO.rodilla > 0) {
+        // A. Talla Estimada
+        if (sexo === 'M') {
+            res.tallaAR = (2.22 * ANTRO.rodilla) + 40.54;
+        } else {
+            res.tallaAR = (2.15 * ANTRO.rodilla) + 43.21;
         }
 
-        return { criterio, diagnostico, claseColor };
+        // B. Peso Estimado (Requiere CB)
+        if (ANTRO.cb > 0) {
+            if (sexo === 'M') {
+                res.pesoAR = (ANTRO.rodilla * 0.68) + (ANTRO.cb * 2.64) - 50.08;
+            } else {
+                res.pesoAR = (ANTRO.rodilla * 0.77) + (ANTRO.cb * 2.47) - 50.16;
+            }
+            // Seguridad para no dar pesos negativos si los inputs son irreales
+            if (res.pesoAR < 0) res.pesoAR = 0;
+        }
+    }
+
+    return res;
+}
+
+// ------------------------------------------------------------
+// Procesar (Main del módulo)
+// ------------------------------------------------------------
+function procesarAntropometria() {
+    // 1) Leer
+    const datos = leerAntropometria();
+
+    // 2) Validar
+    const validacion = validarAntropometria(datos);
+    
+    // 3) Calcular IMC Base
+    const imc = calcularIMC(datos.peso, datos.talla);
+
+    // Retornamos todo limpio
+    return {
+        ok: validacion.ok,
+        peso: datos.peso,
+        talla: datos.talla,
+        cb: datos.cb,
+        cintura: datos.cintura,
+        rodilla: datos.rodilla,
+        imc: imc
+    };
+}
+</script>
+
+<script id="diagnosticos-module">
+    // ------------------------------------------------------------
+// Seleccionar tabla LMS correcta
+
+function obtenerTablaLMS(indicador, sexo) {
+
+    if (!DB_MINSAL || !DB_MINSAL[sexo]) return null;
+
+    return DB_MINSAL[sexo][indicador] || null;
+}
+
+// ------------------------------------------------------------
+// Calcular diagnóstico basado en LMS
+// ------------------------------------------------------------
+
+function calcularDiagnosticoLMS(valor, lms, indicador) {
+
+    if (!lms || valor == null || isNaN(valor)) {
+        return {
+            indicador,
+            valor,
+            mediana: null,
+            z: null,
+            criterio: "-",
+            diagnostico: "Sin datos",
+            claseColor: ""
+        };
+    }
+
+    // 1) Z-score (OMS/MINSAL 2006)
+    const z = calcularZ(valor, lms.L, lms.M, lms.S);
+
+    // 2) Criterio por percentiles/DE (utiliza utils-module)
+    const rango = evaluarPorColumnas(valor, lms, indicador);
+
+    return {
+        indicador,
+        valor,
+        mediana: lms.Mediana,
+        z: parseFloat(z.toFixed(2)),
+        criterio: rango.criterio,
+        diagnostico: rango.diagnostico,
+        claseColor: rango.claseColor
+    };
+}
+
+// ------------------------------------------------------------
+// DIAGNÓSTICOS: Peso / Edad (PE)
+// ------------------------------------------------------------
+
+function diagnosticoPE(edadMeses, peso, sexo) {
+    const tabla = obtenerTablaLMS("PE", sexo);
+    if (!tabla) return null;
+
+    const lms = buscarLMS(tabla, edadMeses, false);
+    return calcularDiagnosticoLMS(peso, lms, "PE");
+}
+
+// ------------------------------------------------------------
+// DIAGNÓSTICOS: Talla / Edad (TE)
+// ------------------------------------------------------------
+
+function diagnosticoTE(edadMeses, talla, sexo) {
+    const tabla = obtenerTablaLMS("TE", sexo);
+    if (!tabla) return null;
+
+    const lms = buscarLMS(tabla, edadMeses, false); // búsqueda por edad, no por talla
+    return calcularDiagnosticoLMS(talla, lms, "TE");
+}
+
+// ------------------------------------------------------------
+// DIAGNÓSTICOS: Peso / Talla (PT)
+// ------------------------------------------------------------
+
+function diagnosticoPT(talla, peso, sexo) {
+    const tabla = obtenerTablaLMS("PT", sexo);
+    if (!tabla) return null;
+
+    // 1) Redondear talla al 0.5 más cercano (OMS/MINSAL)
+    const tallaRedondeada = redondearTallaPT(talla);
+
+    // 2) Buscar LMS por talla redondeada
+    const lms = buscarLMS(tabla, tallaRedondeada, true);
+
+    // 3) Calcular diagnóstico
+    return calcularDiagnosticoLMS(peso, lms, "PT");
+}
+
+// ------------------------------------------------------------
+// DIAGNÓSTICOS: IMC / Edad (IMC-E)
+// ------------------------------------------------------------
+
+function diagnosticoIMC(edadMeses, imc, sexo) {
+    const tabla = obtenerTablaLMS("IMC", sexo);
+    if (!tabla) return null;
+
+    const lms = buscarLMS(tabla, edadMeses, false);  // búsqueda por edad
+    return calcularDiagnosticoLMS(imc, lms, "IMC");
+}
+
+// ------------------------------------------------------------
+// DIAGNÓSTICOS: Circunferencia Cintura / Edad (CC)
+// ------------------------------------------------------------
+
+function diagnosticoCC(edadAnios, cintura, sexo) {
+
+    // 1) Validar rango clínico (5–18 años)
+    if (!DB_CINTURA || !DB_CINTURA[sexo] || edadAnios < 5 || edadAnios > 18) {
+        return {
+            indicador: "CC",
+            valor: cintura,
+            p10: null, p50: null, p90: null,
+            criterio: "-", // << CORREGIDO: Valor por defecto
+            diagnostico: "No aplicable",
+            claseColor: ""
+        };
+    }
+
+    const tabla = DB_CINTURA[sexo];
+    const fila = tabla.find(row => row[0] === edadAnios);
+
+    if (!fila) {
+        return {
+            indicador: "CC",
+            valor: cintura,
+            criterio: "-", // << CORREGIDO: Valor por defecto
+            diagnostico: "Sin datos",
+            claseColor: ""
+        };
+    }
+
+    const [edad, p10, p25, p50, p75, p90] = fila;
+
+    // 3) Determinar diagnóstico y criterio (percentil alcanzado)
+    let diagnostico = "";
+    let claseColor = "";
+    let criterio = "-"; // Variable local para guardar el criterio
+
+    // Reglas de corte para CC
+    if (cintura < p10) {
+        diagnostico = "Bajo";
+        claseColor = "status-alert";
+        criterio = "< p10"; 
+    }
+    else if (cintura >= p10 && cintura < p75) {
+        diagnostico = "Normal";
+        claseColor = "status-normal";
+        criterio = "p10 - p75"; 
+    }
+    else if (cintura >= p75 && cintura < p90) {
+        diagnostico = "Riesgo";
+        claseColor = "status-alert";
+        criterio = "p75 - p90"; 
+    }
+    else {
+        diagnostico = "Alto Riesgo";
+        claseColor = "status-danger";
+        criterio = "p90+";
+    }
+
+    return {
+        indicador: "CC",
+        valor: cintura,
+        p10, p25, p50, p75, p90,
+        diagnostico,
+        claseColor,
+        // Asignación final que resuelve el error de "undefined"
+        criterio: criterio, 
+        // Z-score es irrelevante aquí, pero lo forzamos a un valor neutral para el render
+        z: 0, 
+        mediana: p50 
+    };
+}
+
+// ------------------------------------------------------------
+// DIAGNÓSTICOS: Procesar todos los diagnósticos antropométricos
+// ------------------------------------------------------------
+
+function procesarDiagnosticos(EDAD, ANTRO) {
+
+    // 1) Validación previa
+    if (!EDAD || !EDAD.ok) {
+        return { ok: false, mensajeError: "Edad inválida", pe: null, te: null, pt: null, imcE: null, ccE: null };
+    }
+
+    if (!ANTRO || !ANTRO.ok) {
+        return { ok: false, mensajeError: "Datos antropométricos inválidos", pe: null, te: null, pt: null, imcE: null, ccE: null };
+    }
+
+    const sexo = document.getElementById('sexo').value;
+    const edadMeses = EDAD.edadUsadaMeses;
+    const edadAnios = Math.floor(EDAD.edadUsadaMeses / 12);
+
+    const peso = ANTRO.peso;
+    const talla = ANTRO.talla;
+    const imc = ANTRO.imc;
+    const cintura = ANTRO.cintura;
+
+    // 2) Diagnósticos LMS
+    const pe = diagnosticoPE(edadMeses, peso, sexo);
+    const te = diagnosticoTE(edadMeses, talla, sexo);
+    const pt = diagnosticoPT(talla, peso, sexo);
+
+    // IMC/E solo válido si IMC existe
+    const imcE = imc !== null ? diagnosticoIMC(edadMeses, imc, sexo) : null;
+
+    // 3) Diagnóstico cintura/edad (por percentiles)
+    const ccE = cintura ? diagnosticoCC(edadAnios, cintura, sexo) : null;
+
+    return {
+        ok: true,
+        pe,
+        te,
+        pt,
+        imcE,
+        ccE
+    };
+}
+
+
+
+
+
+
+
+</script>
+
+<script id="energia-module">
+
+    // ------------------------------------------------------------
+// Obtener método seleccionado desde el DOM
+// ------------------------------------------------------------
+
+function obtenerMetodoEnergia() {
+    const metodo = document.getElementById('metodoEnergia').value;
+    return metodo || "minsal"; // valor por defecto si está vacío
+}
+
+// ------------------------------------------------------------
+// Obtener valor base de kcal/kg/día según método y edad
+// ------------------------------------------------------------
+
+function calcularEnergiaBase(metodo, edadMeses) {
+    let energiaBase = 0;
+
+    switch (metodo) {
+
+        case "minsal":
+            // Usa tabla oficial DB_CRECIMIENTO
+            energiaBase = interpolar(DB_CRECIMIENTO, edadMeses);
+            break;
+
+        case "fao":
+            // Si necesitas implementar FAO en el futuro: usar interpolación aquí
+            // energiaBase = interpolar(DB_FAO, edadMeses);
+            energiaBase = interpolar(DB_CRECIMIENTO, edadMeses); 
+            break;
+
+        default:
+            // Por defecto usar MINSAL si el método no existe
+            energiaBase = interpolar(DB_CRECIMIENTO, edadMeses);
+            break;
+    }
+
+    return energiaBase;
+}
+
+// ------------------------------------------------------------
+// Calcular energía total diaria
+// ------------------------------------------------------------
+
+function calcularEnergiaTotal(energiaBase, peso) {
+    if (!energiaBase || !peso || isNaN(energiaBase) || isNaN(peso)) {
+        return null;
+    }
+
+    const kcal = energiaBase * peso;
+    return Math.round(kcal); // kcal totales por día
+}
+
+// ------------------------------------------------------------
+// Procesar requerimientos energéticos completos
+// ------------------------------------------------------------
+
+function procesarEnergia(EDAD, ANTRO, KPI) {
+    if (!EDAD || !EDAD.ok) {
+        return { ok: false, mensajeError: "Edad inválida" };
+    }
+
+    const edadMeses = EDAD.edadUsadaMeses;
+    const sexo = document.getElementById('sexo').value;
+    const formula = document.getElementById('selFormula').value || "minsal";
+    const tipoPeso = document.getElementById('selPesoType').value;
+    
+    // 1. Determinar Peso a usar
+    let pesoU = ANTRO.peso; 
+    if (KPI) {
+        if (tipoPeso === 'ideal' && KPI.pesoIdeal > 0) pesoU = KPI.pesoIdeal;
+        else if (tipoPeso === 'ar' && KPI.pesoAR > 0) pesoU = KPI.pesoAR;
+        else if (tipoPeso === 'max' && KPI.pesoMax > 0) pesoU = KPI.pesoMax;
+    }
+    if (!pesoU || pesoU <= 0) pesoU = ANTRO.peso; 
+    if (!pesoU || pesoU <= 0) return { ok: false, energiaTotal: 0, pesoUsado: 0 };
+    
+    // 2. Talla para Schofield
+    const tipoTalla = document.getElementById('selTallaType').value;
+    let tallaCm = ANTRO.talla;
+    if (KPI) {
+        if (tipoTalla === 'ideal' && KPI.tallaIdeal > 0) tallaCm = KPI.tallaIdeal;
+        else if (tipoTalla === 'ar' && KPI.tallaAR > 0) tallaCm = KPI.tallaAR;
+    }
+    const tallaM = tallaCm / 100;
+    const anos = edadMeses / 12;
+
+    let kcalTotal = 0;
+    let valCrecimiento = 0; // Valor del factor crecimiento (kca)
+    
+    // --- Cálculo de Crecimiento (Tabla FAO - Necesario para FAO No Abr y Schofield) ---
+    const growthRow = DB_FAO_GROWTH_DATA.find(r => 
+        edadMeses >= r.min && edadMeses < r.max && r.sex === sexo
+    );
+    if (growthRow) {
+        valCrecimiento = growthRow.gain * growthRow.cost;
     }
 
 
-
-    function actualizarVisibilidadFormula() {
-        const formula = document.getElementById('selFormula').value;
-        const edadMeses = G_VALS.edadMeses;
-
-        const minsalGroup = document.querySelectorAll('.param-minsal'); // Inputs Actividad
-        const clinicalGroup = document.querySelectorAll('.param-clinico');
-        const growthGroup = document.querySelectorAll('.param-crecimiento');
-        const feedingGroup = document.querySelectorAll('.param-alimentacion'); // Inputs Alimentación
+    // --- IMPLEMENTACIÓN DE FÓRMULAS COMPLETAS (Funcional) ---
+    
+    if (formula === 'minsal') {
+        let kcalPorKg = 0;
+        let lookupYear = Math.floor(anos);
         
-        const actSelect = document.getElementById('minsalTipoActividad');
-
-        // 1. LIMPIEZA TOTAL
-        minsalGroup.forEach(el => el.classList.add('hidden-param'));
-        clinicalGroup.forEach(el => el.classList.add('hidden-param'));
-        growthGroup.forEach(el => el.classList.add('hidden-param'));
-        feedingGroup.forEach(el => el.classList.add('hidden-param')); 
+        if (edadMeses < 12) {
+            const row = DB_ENERGIA_MINSAL_INFANT[edadMeses] || DB_ENERGIA_MINSAL_INFANT[11];
+            kcalPorKg = (sexo === 'M') ? row.M : row.F;
+        } else {
+            if (lookupYear > 17) lookupYear = 17;
+            const row = DB_ENERGIA_MINSAL_CHILD[lookupYear];
+            if (row) kcalPorKg = (sexo === 'M') ? row.M : row.F;
+        }
         
-        actSelect.removeAttribute('disabled');
+        const energiaBase = kcalPorKg * pesoU;
+        const actividad = document.getElementById('minsalTipoActividad').value;
+        const pctInput = parseFloat(document.getElementById('minsalPorcentaje').value) || 0;
+        const porcentaje = pctInput / 100;
 
-        // 2. LÓGICA POR FÓRMULA
-        if (formula === 'minsal') {
-            minsalGroup.forEach(el => el.classList.remove('hidden-param'));
-            if (edadMeses < 12) {
-                actSelect.value = "no_aplica";
-                actSelect.setAttribute('disabled', 'true');
-            } 
+        if (actividad === 'sedentario') kcalTotal = energiaBase * (1 - porcentaje);
+        else if (actividad === 'activo') kcalTotal = energiaBase * (1 + porcentaje);
+        else kcalTotal = energiaBase;
+
+    } 
+    else if (formula === 'fao_abr') {
+        let kcalPorKg = 0;
+        let lookupYear = Math.floor(anos);
+        
+        if (edadMeses < 12) {
+            let tipoAli = document.getElementById('tipoAlimentacion').value;
+            if (!DB_FAO_INFANT_FEED[tipoAli]) tipoAli = 'LM'; 
+            const table = DB_FAO_INFANT_FEED[tipoAli];
+            const row = table[edadMeses] || table[11];
+            kcalPorKg = (sexo === 'M') ? row.M : row.F;
+        } else {
+            if (lookupYear > 17) lookupYear = 17;
+            const row = DB_FAO_CHILD[lookupYear];
+            if (row) kcalPorKg = (sexo === 'M') ? row.M : row.F;
+        }
+
+        const energiaBase = kcalPorKg * pesoU;
+        
+        if (edadMeses >= 12) {
+            const actividad = document.getElementById('minsalTipoActividad').value;
+            const pctInput = parseFloat(document.getElementById('minsalPorcentaje').value) || 0;
+            const porcentaje = pctInput / 100;
+            if (actividad === 'sedentario') kcalTotal = energiaBase * (1 - porcentaje);
+            else if (actividad === 'activo') kcalTotal = energiaBase * (1 + porcentaje);
+            else kcalTotal = energiaBase;
+        } else {
+            kcalTotal = energiaBase;
+        }
+    }
+    else if (formula === 'fao_no_abr') {
+        if (edadMeses < 12) {
+            const tipoAli = document.getElementById('tipoAlimentacion').value;
+            let base = 0; // TMB
+            if (tipoAli === 'LM') base = (92.8 * pesoU) - 152.0;
+            else if (tipoAli === 'FL') base = (82.6 * pesoU) - 29.0;
+            else base = (88.6 * pesoU) - 99.4; // Mixta
+            
+            kcalTotal = base + valCrecimiento; 
         } 
-        else if (formula === 'fao_abr') {
-            // CAMBIO: Lógica dinámica según edad
-            if (edadMeses < 12) {
-                // Menor de 1 año: Pide Alimentación
-                feedingGroup.forEach(el => el.classList.remove('hidden-param'));
-            } else {
-                // Mayor de 1 año: Pide Actividad (para sumar/restar %)
-                minsalGroup.forEach(el => el.classList.remove('hidden-param'));
+        else {
+            let base = 0;
+            if (sexo === 'M') base = 310.2 + (63.3 * pesoU) - (0.263 * pesoU * pesoU);
+            else base = 263.4 + (65.3 * pesoU) - (0.454 * pesoU * pesoU);
+
+            const actividad = document.getElementById('minsalTipoActividad').value;
+            const pctInput = parseFloat(document.getElementById('minsalPorcentaje').value) || 0;
+            const porcentaje = pctInput / 100;
+
+            if (actividad === 'sedentario') kcalTotal = base * (1 - porcentaje);
+            else if (actividad === 'activo') kcalTotal = base * (1 + porcentaje);
+            else kcalTotal = base; 
+        }
+    }
+    else if (formula === 'schofield') {
+        let TMB_Schofield = 0;
+
+        if (sexo === 'M') {
+            if (anos < 3) TMB_Schofield = (0.167 * pesoU) + (1517.4 * tallaM) - 617.6;
+            else if (anos >= 3 && anos < 10) TMB_Schofield = (19.6 * pesoU) + (130.3 * tallaM) + 414.9;
+            else TMB_Schofield = (16.25 * pesoU) + (137.2 * tallaM) + 515.5;
+        } else {
+            if (anos < 3) TMB_Schofield = (16.25 * pesoU) + (1023.2 * tallaM) - 413.5;
+            else if (anos >= 3 && anos < 10) TMB_Schofield = (16.97 * pesoU) + (161.8 * tallaM) + 371.2;
+            else TMB_Schofield = (8.365 * pesoU) + (465 * tallaM) + 200;
+        }
+
+        const fPat = parseFloat(document.getElementById('fPatologico').value) || 1;
+        const fAct = parseFloat(document.getElementById('fActividad').value) || 1;
+        let factorFinal = fPat * fAct;
+        
+        kcalTotal = (TMB_Schofield * factorFinal) + valCrecimiento; 
+    }
+
+    if (kcalTotal < 0) kcalTotal = 0;
+
+    return {
+        ok: true,
+        energiaTotal: Math.round(kcalTotal),
+        pesoUsado: pesoU,
+        valCrecimiento: valCrecimiento, 
+        mensajeError: ""
+    };
+}
+
+
+
+</script>
+
+<script id="macros-module">
+// ------------------------------------------------------------
+// Obtener método proteico desde el DOM (CORREGIDO ID)
+// ------------------------------------------------------------
+function obtenerMetodoProteinas() {
+    // ID corregido: selMetodoProt (antes era metodoProteinas)
+    const el = document.getElementById('selMetodoProt');
+    return el ? el.value : "minsal"; 
+}
+
+// ------------------------------------------------------------
+// Obtener requerimiento proteico g/kg/día
+// ------------------------------------------------------------
+function obtenerProteinaBase(metodo, edadMeses) {
+    // Si es porcentaje, no hay base fija de tabla, retornamos null o 0
+    if (metodo === 'percent') return 0;
+
+    // Seleccionamos la tabla correcta (Aquí asumimos que ambas usan la estructura de rangos)
+    // Si tuvieras una tabla distinta para FAO, la seleccionarías aquí.
+    const data = DB_PROT_REQS[metodo] || DB_PROT_REQS['minsal'];
+
+    if (Array.isArray(data)) {
+        for (let tramo of data) {
+            if (edadMeses >= tramo.desde && edadMeses <= tramo.hasta) {
+                return tramo.valor;
             }
         }
-        else if (formula === 'fao_no_abr') {
-            growthGroup.forEach(el => el.classList.remove('hidden-param'));
-            if (edadMeses < 12) {
-                feedingGroup.forEach(el => el.classList.remove('hidden-param'));
+    }
+    return null;
+}
+
+// ------------------------------------------------------------
+// Calcular distribución de macronutrientes (LÓGICA MATEMÁTICA)
+// ------------------------------------------------------------
+function calcularMacros(peso, energiaTotal, proteinaBaseGkg, modoCalculo = 'g_kg', inputPctProt = 0) {
+    if (!peso || !energiaTotal || isNaN(energiaTotal) || energiaTotal <= 0) return null;
+
+    let protG = 0;
+    let protKcal = 0;
+    let protPct = 0;
+
+    // --- Auxiliar de seguridad: Convierte NaN/Undefined a 0 y formatea ---
+    const safeParse = (val, places) => 
+        (typeof val === 'number' && !isNaN(val) && isFinite(val)) ? parseFloat(val.toFixed(places)) : 0;
+    // --- Fin Auxiliar ---
+
+
+    // A. CÁLCULO DE PROTEÍNA
+    if (modoCalculo === 'porcentaje') {
+        protPct = inputPctProt;
+        protKcal = energiaTotal * (protPct / 100); 
+        protG = protKcal / 4;
+        proteinaBaseGkg = protG / peso; 
+    } else {
+        // Modo Estándar: g/kg -> Gramos -> Kcal -> %
+        if (!proteinaBaseGkg) return null;
+        protG = proteinaBaseGkg * peso;
+        protKcal = protG * 4;
+        // La división solo ocurre si la energía total es > 0, lo cual chequeamos al inicio
+        protPct = (protKcal / energiaTotal) * 100; 
+    }
+
+    // B. CÁLCULO DE LÍPIDOS (GRASAS)
+    const lipidosSelect = document.getElementById('selLipidosPct');
+    let grasaPct = lipidosSelect ? parseFloat(lipidosSelect.value) : 30;
+
+    if (protPct + grasaPct > 100) {
+        grasaPct = Math.max(0, 100 - protPct);
+    }
+    
+    const grasaKcal = energiaTotal * (grasaPct / 100);
+    const grasaGr = grasaKcal / 9;
+    const grasaGkg = grasaGr / peso; 
+
+    // C. CÁLCULO DE CARBOHIDRATOS (Residuo)
+    let carboPct = 100 - protPct - grasaPct;
+    if (carboPct < 0) carboPct = 0;
+
+    const carboKcal = energiaTotal * (carboPct / 100);
+    const carboGr = carboKcal / 4;
+    const carboGkg = carboGr / peso;
+
+    return {
+        // --- PROTEÍNAS ---
+        // El render busca 'protGrams', 'protKcal', 'protPct', 'protGkg'
+        protGrams: safeParse(protG, 1),       // Antes era proteinaGr
+        protKcal: safeParse(protKcal, 0),     // Antes era proteinaKcal
+        protPct: safeParse(protPct, 1),       // Este estaba bien
+        protGkg: safeParse(proteinaBaseGkg, 2), // Este estaba bien
+
+        // --- CARBOHIDRATOS ---
+        // El render busca 'carbGrams', 'carbKcal', 'carbPct', 'carbGkg'
+        carbGrams: safeParse(carboGr, 1),     // Antes era carboGr
+        carbKcal: safeParse(carboKcal, 0),    // Antes era carboKcal
+        carbPct: safeParse(carboPct, 1),      // Antes era carboPct
+        carbGkg: safeParse(carboGkg, 1),      // Antes era carboGkg
+
+        // --- LÍPIDOS ---
+        // El render busca 'lipGrams', 'lipKcal', 'lipPct', 'lipGkg'
+        lipGrams: safeParse(grasaGr, 1),      // Antes era grasaGr
+        lipKcal: safeParse(grasaKcal, 0),     // Antes era grasaKcal
+        lipPct: safeParse(grasaPct, 1),       // Antes era grasaPct
+        lipGkg: safeParse(grasaGkg, 1),       // Este estaba "casi" bien pero usaba variable interna
+
+        energiaTotal
+    };
+}
+
+// ------------------------------------------------------------
+// Procesar requerimientos de macronutrientes (ORQUESTADOR)
+// ------------------------------------------------------------
+function procesarMacros(EDAD, ANTRO, ENER) {
+    if (!EDAD.ok || !ANTRO.ok || !ENER.ok) return { ok: false };
+
+    // Preferimos usar el peso que se usó para calcular la energía (KPI), si no, el actual
+    const peso = ENER.pesoUsado || ANTRO.peso; 
+    const edadMeses = EDAD.edadUsadaMeses;
+    const energiaTotal = ENER.energiaTotal;
+
+    const metodo = obtenerMetodoProteinas(); // 'minsal', 'fao', o 'percent'
+    
+    let proteinaBase = 0;
+    let modoCalculo = 'g_kg';
+    let inputPct = 0;
+
+    // Lógica de decisión: ¿Usamos tabla o input manual?
+    if (metodo === 'percent') {
+        modoCalculo = 'porcentaje';
+        const elInput = document.getElementById('protPctInput');
+        // Leemos el valor que escribió el usuario
+        inputPct = elInput ? parseFloat(elInput.value) : 0;
+        if (isNaN(inputPct)) inputPct = 0;
+    } else {
+        // Modo Tablas
+        const valorTabla = obtenerProteinaBase(metodo, edadMeses);
+        
+        if (!valorTabla) return { ok: false, mensajeError: "Sin datos base para proteína" };
+
+        // --- CORRECCIÓN CRÍTICA: FACTOR DE DIGESTIBILIDAD ---
+        // Igualando la lógica del archivo funcional:
+        // Si es menor de 6 meses: Factor 1.0
+        // Si es mayor o igual a 6 meses: Factor 1.2
+        const factorDigestibilidad = (edadMeses < 6) ? 1.0 : 1.2;
+
+        // El requerimiento final en g/kg es el valor de tabla * digestibilidad
+        proteinaBase = valorTabla * factorDigestibilidad;
+    }
+
+    // Llamamos al cálculo matemático
+    const resultado = calcularMacros(peso, energiaTotal, proteinaBase, modoCalculo, inputPct);
+
+    return {
+        ok: true,
+        metodo,
+        resultado
+    };
+}
+
+</script>
+
+<script id="micronutrientes-module">
+// ------------------------------------------------------------
+// MICRONUTRIENTES: Lógica de selección por edad y sexo
+// ------------------------------------------------------------
+
+function obtenerRangoEdadMicro(meses) {
+    if (meses < 0) return null;
+    if (meses <= 6) return "0-6_meses";
+    if (meses <= 12) return "7-12_meses";
+    if (meses <= 36) return "1-3_anios";      // 1 a 3 años
+    if (meses <= 96) return "4-8_anios";      // 4 a 8 años
+    if (meses <= 156) return "9-13_anios";    // 9 a 13 años
+    if (meses <= 216) return "14-18_anios";   // 14 a 18 años
+    // Opcional: Para mayores de 18, mantenemos el último rango o retornamos null
+    return "14-18_anios"; 
+}
+
+function procesarMicronutrientes(EDAD, sexo) {
+    if (!EDAD || !EDAD.ok) {
+        return { ok: false };
+    }
+
+    const edadMeses = EDAD.edadUsadaMeses;
+    const rangoKey = obtenerRangoEdadMicro(edadMeses);
+
+    if (!rangoKey) return { ok: false };
+
+    // Buscar en Bases de Datos (DB_VITAMINAS y DB_MINERALES)
+    const filaVit = DB_VITAMINAS.find(r => r.edad === rangoKey);
+    const filaMin = DB_MINERALES.find(r => r.edad === rangoKey);
+
+    if (!filaVit || !filaMin) return { ok: false };
+
+    // Función Helper para resolver valores por sexo (si aplica)
+    const resolverValor = (val) => {
+        if (typeof val === 'object' && val !== null) {
+            // Estructura: { ninos: X, ninas: Y }
+            return (sexo === 'M') ? val.ninos : val.ninas;
+        }
+        return val; // Es un número directo
+    };
+
+    // Función Helper para formatear nombre y unidad
+    // Ejemplo entrada: "Vitamina_A_ug" -> { nombre: "Vitamina A", unidad: "µg", valor: 400 }
+    const formatearData = (objetoRaw) => {
+        const resultado = [];
+        for (const [key, valRaw] of Object.entries(objetoRaw)) {
+            const valorFinal = resolverValor(valRaw);
+            
+            // Desglosar Key: "Vitamina_C_mg" -> ["Vitamina", "C", "mg"]
+            const partes = key.split('_');
+            const unidad = partes.pop(); // Último elemento es la unidad
+            const nombre = partes.join(' '); // El resto es el nombre
+
+            resultado.push({
+                nombre: nombre,
+                unidad: unidad,
+                valor: valorFinal
+            });
+        }
+        return resultado;
+    };
+
+    return {
+        ok: true,
+        rangoUtilizado: rangoKey,
+        vitaminas: formatearData(filaVit.vitaminas),
+        minerales: formatearData(filaMin.minerales)
+    };
+}
+</script>
+
+<script id="ui-render-module">
+// ------------------------------------------------------------
+// UI-RENDER-MODULE
+// Responsabilidad: Mostrar los datos calculados en el HTML
+// ------------------------------------------------------------
+
+function limpiarUI() {
+    const idsResultados = [
+        'edadTexto', 'edadCorregida', 
+        'resIMC', 'resPesoIdeal', 'resTallaIdeal', 'resPesoMax', 'resMUAC', 'resTallaAR', 'resPesoAR',
+        'resEnergiaTotal', 'fCrecimiento', 'fFinal',
+        'protKcal', 'protGkg', 'protGrams', 
+        'lipKcal', 'lipPct', 'lipGkg', 'lipGrams', 
+        'carbKcal', 'carbPct', 'carbGkg', 'carbGrams', 'carbParam'
+    ];
+
+    idsResultados.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            if (el.tagName === 'INPUT') el.value = "";
+            else el.innerText = "-";
+        }
+    });
+}
+
+function renderEdad(EDAD) {
+    if (!EDAD || !EDAD.ok) return;
+
+    const elCrono = document.getElementById('edadTexto');
+    if (elCrono) elCrono.value = EDAD.edadCronoTexto;
+
+    const elCorr = document.getElementById('edadCorregida');
+    if (elCorr) {
+        if (EDAD.tipoEdadUsada === 'corregida') {
+            elCorr.value = EDAD.edadCorregidaTexto;
+            elCorr.classList.add('active');
+        } else if (document.getElementById('switchCorregir').checked) {
+            elCorr.value = EDAD.edadCorregidaTexto || "No aplica";
+        } else {
+            elCorr.value = "";
+            elCorr.classList.remove('active');
+        }
+    }
+    
+    // Control visual del switch prematuro
+    const switchEl = document.getElementById('switchCorregir');
+    if (switchEl && EDAD.controlPrematuro) {
+        if (!EDAD.controlPrematuro.permitirPrematuro) {
+            switchEl.disabled = true;
+            if (switchEl.checked) {
+                switchEl.checked = false;
+                document.getElementById('panelExtras').classList.remove('active');
+            }
+        } else {
+            switchEl.disabled = false;
+        }
+    }
+}
+
+function renderAntropometria(EDAD, ANTRO) { 
+    const elIMC = document.getElementById('resIMC');
+    const cardIMCContainer = document.getElementById('cardIMC'); // ID del contenedor de la tarjeta
+    
+    // Si no hay datos de edad, no podemos aplicar la regla
+    if (!EDAD.ok || !cardIMCContainer) return; 
+
+    const edadMeses = EDAD.edadUsadaMeses;
+    
+    // 1. CONTROL ESTRUCTURAL (Visibilidad de la tarjeta entera - LÓGICA DE 5 AÑOS)
+    if (edadMeses >= 60) { // 5 AÑOS
+        cardIMCContainer.style.display = 'block';
+    } else {
+        cardIMCContainer.style.display = 'none';
+    }
+
+    // 2. RENDERIZADO DEL VALOR
+    if (elIMC) {
+        if (edadMeses >= 60) {
+            // Mostrar el valor numérico solo si hay IMC calculado (Peso/Talla)
+            if (ANTRO.imc) {
+                elIMC.innerText = ANTRO.imc.toFixed(2);
+                elIMC.classList.remove('faded');
             } else {
-                minsalGroup.forEach(el => el.classList.remove('hidden-param'));
+                elIMC.innerText = "-"; 
+                elIMC.classList.remove('faded');
             }
         } 
-        else if (formula === 'schofield') {
-            clinicalGroup.forEach(el => el.classList.remove('hidden-param'));
-            growthGroup.forEach(el => el.classList.remove('hidden-param'));
+        else {
+             // Menor de 5 años: Muestra la tarjeta con N/A (si la regla estructural lo permite)
+             elIMC.innerText = "N/A";
+             elIMC.classList.add('faded'); 
         }
-        
-        checkAgeRestrictions(); 
-        checkMinsalActivity();
-        calcularEnergia();
     }
+}
 
+function renderDiagnosticos(EDAD, DIAG, ANTRO) { 
+    if (!DIAG || !DIAG.ok) return;
 
+    const edadMeses = EDAD.edadUsadaMeses;
+    const edadAnos = Math.floor(edadMeses / 12);
 
-    function checkMinsalActivity() {
-        const act = document.getElementById('minsalTipoActividad').value;
-        const pctSelect = document.getElementById('minsalPorcentaje');
-        
-        if (act === 'no_aplica') {
-            pctSelect.value = "0";
-            pctSelect.setAttribute('disabled', 'true');
+    const pintarCard = (prefijo, data, minEdadMeses, maxEdadMeses = 9999, tallaMax = 9999) => {
+        const card = document.getElementById(`cardDiag${prefijo}`);
+        if (!card) return;
+
+        // --- Lógica de Visibilidad Estructural (Manejada por la Vista) ---
+        let visible = true;
+        if (edadMeses < minEdadMeses || edadMeses >= maxEdadMeses) {
+            visible = false;
+        }
+        // Condición especial para P/T (requiere Talla <= 120 cm)
+        if (prefijo === 'PT' && ANTRO.talla > tallaMax) { // << ACCEDE A ANTRO A TRAVÉS DEL ARGUMENTO
+            visible = false;
+        }
+
+        if (visible) {
+            card.classList.remove('diag-hidden');
         } else {
-            pctSelect.removeAttribute('disabled');
-        }
-        calcularEnergia();
-    }
-
-    function checkAgeRestrictions() {
-        const feedSelect = document.getElementById('tipoAlimentacion');
-        const formula = document.getElementById('selFormula').value;
-        
-        if (formula === 'fao_no_abr' && G_VALS.edadMeses < 12) {
-             feedSelect.removeAttribute('disabled');
-             return;
-        }
-
-        if (G_VALS.edadMeses >= 12) {
-            feedSelect.value = "NA"; 
-            feedSelect.setAttribute('disabled', 'true');
-            let naOption = feedSelect.querySelector('option[value="NA"]');
-            if(naOption) naOption.selected = true;
-        } else {
-            feedSelect.removeAttribute('disabled');
-            if (feedSelect.value === "NA") feedSelect.value = "LM";
-        }
-    }
-
-    function checkProtMethod() {
-        const method = document.getElementById('selMetodoProt').value;
-        const input = document.getElementById('protPctInput');
-        input.classList.remove('input-error');
-        input.setCustomValidity("");
-
-        if(method === 'percent') {
-            input.removeAttribute('disabled');
-            input.value = ""; 
-            input.placeholder = "Ingresar %";
-            input.focus();
-        } else {
-            input.setAttribute('disabled', 'true');
-            input.placeholder = "-";
-        }
-        calcularMacros();
-    }
-
-    function validarYCalcularProt() {
-        const input = document.getElementById('protPctInput');
-        const val = parseFloat(input.value);
-
-        if (isNaN(val)) {
-            input.classList.remove('input-error');
+            card.classList.add('diag-hidden');
             return; 
         }
 
-        if (val <= 0) {
-            input.classList.add('input-error');
-            input.setCustomValidity("Debe ingresar un número mayor a 0");
-            input.reportValidity();
-        } else if (val > 100) {
-            input.classList.add('input-error');
-            input.setCustomValidity("Debe ingresar un número menor a 100");
-            input.reportValidity();
-        } else {
-            input.classList.remove('input-error');
-            input.setCustomValidity("");
-            calcularMacros();
+        // --- Lógica de Renderizado de Valores (Misma que ya tenías) ---
+        const elMedia = document.getElementById(`media_${prefijo}`);
+        const elZ = document.getElementById(`z_${prefijo}`);
+        const elCrit = document.getElementById(`diag_${prefijo}`);
+        const elCalif = document.getElementById(`calif_${prefijo}`);
+
+        if (!data || data.criterio === '-') {
+            card.className = "diag-card";
+            if (elMedia) elMedia.innerText = "-";
+            if (elZ) elZ.innerText = "-";
+            if (elCrit) elCrit.innerText = "-";
+            if (elCalif) elCalif.innerHTML = `<small style="display:block; font-size:0.7em; opacity:0.7;">DIAGNÓSTICO</small>Pendiente`;
+            return;
         }
-    }
 
-    // --- 4. MOTOR DE CÁLCULO GENERAL ---
-
-    function calcularTodo() {
-        // A. LEER FECHAS (Agregando hora para evitar error zona horaria)
-        let fNacVal = document.getElementById('fNac').value;
-        let fEvalVal = document.getElementById('fEval').value;
+        if (elMedia) elMedia.innerText = data.mediana ? data.mediana.toFixed(2) : "-";
+        if (elZ) elZ.innerText = data.z ? data.z.toFixed(2) : "-";
+        if (elCrit) elCrit.innerText = data.criterio;
+        if (elCalif) elCalif.innerHTML = `<small style="display:block; font-size:0.7em; opacity:0.7;">DIAGNÓSTICO</small><b>${data.diagnostico}</b>`;
         
-        if (!fNacVal || !fEvalVal) return;
-
-        let fNac = new Date(fNacVal + 'T00:00:00');
-        let fEval = new Date(fEvalVal + 'T00:00:00');
+        card.className = `diag-card ${data.claseColor || ''}`;
         
-        if(isNaN(fNac.getTime()) || isNaN(fEval.getTime())) return;
+        // Ajuste visual para CC
+        if (prefijo === 'CC' && document.getElementById('media_CC')) {
+             document.getElementById('media_CC').innerText = data.p50 ? data.p50 : "-";
+        }
+    };
 
-        // B. CALCULAR EDAD CRONOLÓGICA
-        let diff = getDateDiff(fNac, fEval);
-        document.getElementById('edadTexto').value = `${diff.years} años, ${diff.months} meses, ${diff.days} días`;
+    // Llamadas a pintarCard con las reglas de tu archivo funcional (en meses)
+    pintarCard('PE', DIAG.pe, 0, 60);
+    pintarCard('PT', DIAG.pt, 0, 60, 120);
+    pintarCard('TE', DIAG.te, 0);
+    pintarCard('IMC', DIAG.imcE, 60);
+    pintarCard('CC', DIAG.ccE, 60, 216); 
+    
+}
+
+function renderEnergia(ENER, KPI) {
+    // A. Renderizar KPIs (Tarjetas Azules - Se mantiene intacta)
+    if (KPI) {
         
-        // Calculamos meses cronológicos iniciales
-        let edadCalculoMeses = (diff.years * 12) + diff.months;
-
-        // --- INICIO NUEVA LÓGICA: BLOQUEO DE SWITCH ---
-        const switchCorr = document.getElementById('switchCorregir');
-        const panelExtras = document.getElementById('panelExtras');
-
-        // Si el niño tiene 1 año o más (>= 12 meses o diff.years >= 1)
-        if (diff.years >= 1) {
-            // 1. Bloquear Switch
-            switchCorr.disabled = true;
-            
-            // 2. Si estaba encendido, apagarlo y limpiar
-            if (switchCorr.checked) {
-                switchCorr.checked = false;
-                panelExtras.classList.remove('active');
-                document.getElementById('semGestacion').value = '';
-                document.getElementById('edadCorregida').value = '';
-            }
-        } else {
-            // Si es menor de 1 año, habilitar el control
-            switchCorr.disabled = false;
-        }
-        // --- FIN NUEVA LÓGICA BLOQUEO ---
-
-
-        // C. CORRECCIÓN DE EDAD (PREMATUROS)
-        // Solo entramos aquí si el switch está activado (lo cual implica que es < 1 año por la lógica anterior)
-        if (switchCorr.checked) {
-            const sem = parseFloat(document.getElementById('semGestacion').value);
-            
-            if (sem && sem < 40) {
-                const diasDescuento = Math.round((40 - sem) * 7);
-                
-                // Clonamos fecha nacimiento y sumamos los días que faltaron para llegar a término
-                const fNacCorregida = new Date(fNac);
-                fNacCorregida.setDate(fNacCorregida.getDate() + diasDescuento);
-                
-                if (fNacCorregida > fEval) {
-                    document.getElementById('edadCorregida').value = "Término (Nació post fecha eval)";
-                    // Si la corrección da futuro, usamos edad 0 o cronológica según prefieras. 
-                    // Aquí mantenemos cronológica para evitar errores de cálculo negativos, o 0.
-                    // Para seguridad:
-                    edadCalculoMeses = 0; 
-                } else {
-                    let diffCorr = getDateDiff(fNacCorregida, fEval);
-                    document.getElementById('edadCorregida').value = `${diffCorr.years} años, ${diffCorr.months} meses, ${diffCorr.days} días`;
-                    
-                    // --- NUEVA LÓGICA: SOBRESCRIBIR EDAD DE CÁLCULO ---
-                    // Al estar el switch activo, TODAS las formulas usarán esta edad.
-                    edadCalculoMeses = (diffCorr.years * 12) + diffCorr.months;
-                }
-            } else {
-                document.getElementById('edadCorregida').value = "Faltan semanas";
-            }
-        }
-
-        // ASIGNACIÓN GLOBAL: Esto asegura que Diagnósticos, Energía y Macros usen la edad definida arriba
-        G_VALS.edadMeses = edadCalculoMeses;
-
-        // D. LEER DATOS ANTROPOMÉTRICOS
-        G_VALS.sexo = document.getElementById('sexo').value;
-        G_VALS.pesoActual = parseFloat(document.getElementById('peso').value) || 0;
-        G_VALS.tallaActual = parseFloat(document.getElementById('talla').value) || 0;
-        const rodilla = parseFloat(document.getElementById('altRodilla').value) || 0;
-        const cb = parseFloat(document.getElementById('cBraquial').value) || 0;
-
-        // E. CALCULAR IMC
-        let imcValue = 0;
-        const cardIMC = document.getElementById('cardIMC'); 
-        const cardDiagIMC = document.getElementById('cardDiagIMC');
-
-        if (G_VALS.pesoActual > 0 && G_VALS.tallaActual > 0) {
-            let t = G_VALS.tallaActual / 100; // a metros
-            imcValue = G_VALS.pesoActual / (t * t);
-            document.getElementById('resIMC').innerText = imcValue.toFixed(2);
-        } else {
-            document.getElementById('resIMC').innerText = "-";
-        }
-
-        // F. VISIBILIDAD POR EDAD (Usamos diff.years cronológico o edadCalculoMeses corregido)
-        // Generalmente para visibilidad de IMC se usa el criterio corregido si aplica.
-        // Aquí usaremos G_VALS.edadMeses / 12 para ser consistentes.
-        let anosParaVisibilidad = G_VALS.edadMeses / 12;
-
-        if (anosParaVisibilidad >= 5) {
-            cardIMC.style.display = 'block';
-            cardDiagIMC.classList.remove('diag-hidden');
-        } else {
-            cardIMC.style.display = 'none';
-            cardDiagIMC.classList.add('diag-hidden');
-        }
-
-        // G. PROCESAR TARJETAS DE DIAGNÓSTICO
-        // Función interna para procesar una tarjeta
-        const procesarTarjeta = (idCard, indicador, yValue, tablaLMS, esTallaParaBusqueda = false) => {
-            const card = document.getElementById(idCard);
-            let valBusqueda = esTallaParaBusqueda ? G_VALS.tallaActual : G_VALS.edadMeses;
-            
-            const lms = buscarLMS(tablaLMS, valBusqueda, esTallaParaBusqueda);
-
-            if (!lms || yValue <= 0) {
-                card.querySelector(`#media_${indicador}`).innerText = "-";
-                card.querySelector(`#z_${indicador}`).innerText = "-";
-                card.querySelector(`#diag_${indicador}`).innerText = "-";
-                card.querySelector(`#calif_${indicador}`).innerHTML = `<small style="display:block; font-size:0.7em; opacity:0.7;">DIAGNÓSTICO</small>Pendiente`;
-                card.className = "diag-card"; 
-                return null;
-            }
-
-            // 1. Z-Score (Se mantiene el cálculo solo como dato numérico informativo)
-            const z = calcularZ(yValue, lms.L, lms.M, lms.S);
-            
-            // 2. Evaluación (AHORA POR COMPARACIÓN DE COLUMNAS)
-            const eval = evaluarPorColumnas(yValue, lms, indicador);
-
-            // 3. Renderizado
-            // CORRECCIÓN: Usamos lms.Mediana (columna 6) para mostrar la Media
-            document.getElementById(`media_${indicador}`).innerText = lms.Mediana.toFixed(2);
-            
-            document.getElementById(`z_${indicador}`).innerText = z.toFixed(2);
-            document.getElementById(`diag_${indicador}`).innerText = eval.criterio;
-            
-            const divCalif = document.getElementById(`calif_${indicador}`);
-            divCalif.innerHTML = `<small style="display:block; font-size:0.7em; opacity:0.7;">DIAGNÓSTICO</small><b>${eval.diagnostico}</b>`;
-            
-            card.className = `diag-card ${eval.claseColor}`;
-
-            return lms.Mediana; // Retornamos la Mediana por si se necesita fuera
+        // Helper para pintar valores con unidad y manejar el guion (-)
+        const setVal = (id, val, unit) => {
+            const el = document.getElementById(id);
+            // Solo renderiza si val > 0, si no, usa el guion
+            if (el) el.innerText = (val > 0) ? `${val.toFixed(1)} ${unit}` : "-";
         };
 
-        // 1. Peso / Edad (P/E) - Visible < 5 años
-        let medianPE = 0;
-        const cardPE = document.getElementById('cardDiagPE');
-        if (G_VALS.edadMeses < 60) { 
-            cardPE.classList.remove('diag-hidden');
-            medianPE = procesarTarjeta('cardDiagPE', 'PE', G_VALS.pesoActual, DB_MINSAL[G_VALS.sexo]['PE'], false) || 0;
-        } else {
-            cardPE.classList.add('diag-hidden');
-        }
+        // 1. KPIS ESTÁNDAR
+        setVal('resTallaIdeal', KPI.tallaIdeal, 'cm');
+        setVal('resPesoIdeal',  KPI.pesoIdeal, 'kg');
+        setVal('resPesoMax',    KPI.pesoMax, 'kg');
 
-        // 2. Talla / Edad (T/E) - Visible siempre
-        let medianTE = procesarTarjeta('cardDiagTE', 'TE', G_VALS.tallaActual, DB_MINSAL[G_VALS.sexo]['TE'], false) || 0;
-
-        // 3. Peso / Talla (P/T) - Visible < 5 años
-        let medianPT = 0;
-        const cardPT = document.getElementById('cardDiagPT');
-        if (G_VALS.edadMeses < 60 && G_VALS.tallaActual <= 120 && DB_MINSAL[G_VALS.sexo]['PT']) { 
-            cardPT.classList.remove('diag-hidden');
-            medianPT = procesarTarjeta('cardDiagPT', 'PT', G_VALS.pesoActual, DB_MINSAL[G_VALS.sexo]['PT'], true) || 0;
-        } else {
-            cardPT.classList.add('diag-hidden');
-        }
-
-        // 4. IMC / Edad (IMC/E) - Visible >= 5 años
-        let medianIMC = 0;
-        if (anosParaVisibilidad >= 5) {
-            medianIMC = procesarTarjeta('cardDiagIMC', 'IMC', imcValue, DB_MINSAL[G_VALS.sexo]['IMC'], false) || 0;
-        }
-
-
-        // 5. Circ. Cintura / Edad (CC) - Visible >= 5 años y <= 18 años
-        const cardCC = document.getElementById('cardDiagCC');
-        const cCintura = parseFloat(document.getElementById('cCintura').value) || 0;
-        const edadAnosCC = Math.floor(G_VALS.edadMeses / 12); // Años enteros
-
-        // LÓGICA DE VISIBILIDAD: Solo mostrar si edad entre 5 y 18 años
-        if (edadAnosCC >= 5 && edadAnosCC <= 18) {
-            cardCC.classList.remove('diag-hidden');
-            
-            // LÓGICA DE CÁLCULO: Solo si hay dato ingresado
-            if (cCintura > 0) {
-                const tablaCC = DB_CINTURA[G_VALS.sexo];
-                const filaCC = tablaCC.find(row => row[0] === edadAnosCC);
-
-                if (filaCC) {
-                    const [edad, p10, p25, p50, p75, p90] = filaCC; // Destructuring para claridad
-
-                    let criterio = "";
-                    let diagnostico = "";
-                    let claseColor = "";
-
-                    // --- Evaluación Criterio ---
-                    if (cCintura < p25) criterio = "p10";
-                    else if (cCintura >= p25 && cCintura < p50) criterio = "p25";
-                    else if (cCintura >= p50 && cCintura < p75) criterio = "p50";
-                    else if (cCintura >= p75 && cCintura < p90) criterio = "p75";
-                    else criterio = "p90"; // >= p90
-
-                    // --- Evaluación Diagnóstico ---
-                    if (["p10", "p25", "p50"].includes(criterio)) {
-                        diagnostico = "Normal";
-                        claseColor = "status-normal";
-                    } else if (criterio === "p75") {
-                        diagnostico = "Riesgo de Obesidad Abdominal";
-                        claseColor = "status-alert";
-                    } else if (criterio === "p90") {
-                        diagnostico = "Obesidad Abdominal";
-                        claseColor = "status-danger";
-                    }
-
-                    // Renderizado Resultados
-                    document.getElementById('media_CC').innerText = "-";
-                    document.getElementById('z_CC').innerText = "-";
-                    document.getElementById('diag_CC').innerText = criterio;
-                    
-                    document.getElementById('calif_CC').innerHTML = `<small style="display:block; font-size:0.7em; opacity:0.7;">CALIFICACIÓN</small><b>${diagnostico}</b>`;
-                    cardCC.className = `diag-card ${claseColor}`;
-                }
-            } else {
-                // Si la edad aplica pero no hay dato de cintura, se muestra "Pendiente"
-                document.getElementById('media_CC').innerText = "-";
-                document.getElementById('z_CC').innerText = "-";
-                document.getElementById('diag_CC').innerText = "-";
-                document.getElementById('calif_CC').innerHTML = `<small style="display:block; font-size:0.7em; opacity:0.7;">CALIFICACIÓN</small>Pendiente`;
-                cardCC.className = "diag-card";
-            }
-        } else {
-            // Si la edad NO aplica (< 5 años o > 18), se oculta la tarjeta
-            cardCC.classList.add('diag-hidden');
-        }
+        // 2. ESTIMACIONES (MUAC / TALLA AR / PESO AR)
+        setVal('resTallaAR', KPI.tallaAR, 'cm');
+        setVal('resPesoAR',  KPI.pesoAR, 'kg');
         
-
-        // H. ESTIMACIONES ANTROPOMÉTRICAS (KPIs)
-
-        // 1. Talla Ideal
-        const lmsIdeal = buscarLMS(DB_MINSAL[G_VALS.sexo]['TE'], G_VALS.edadMeses, false);
-        if (lmsIdeal) {
-            // CORRECCIÓN: Ahora usamos .Mediana (columna 6) en vez de .M
-            G_VALS.tallaIdeal = lmsIdeal.Mediana;
-            document.getElementById('resTallaIdeal').innerText = lmsIdeal.Mediana.toFixed(1) + " cm";
-        } else {
-            document.getElementById('resTallaIdeal').innerText = "-";
-        }
-
-        // 2. Peso Ideal
-        let pesoIdeal = 0;
-        let tallaMetros = G_VALS.tallaActual / 100;
-
-        if (G_VALS.edadMeses < 60) {
-            if (medianPE > 0) pesoIdeal = medianPE;
-        } else {
-            if (medianIMC > 0 && tallaMetros > 0) pesoIdeal = medianIMC * (tallaMetros * tallaMetros);
-        }
-
-        G_VALS.pesoIdeal = pesoIdeal;
-        document.getElementById('resPesoIdeal').innerText = (pesoIdeal > 0) ? pesoIdeal.toFixed(1) + " kg" : "-";
-
-        // 3. Peso Máximo Aceptable (PMA)
-        let pma = 0;
-
-        if (G_VALS.edadMeses < 60) {
-            // CASO < 5 AÑOS: Usamos Tabla Peso/Edad (PE)
-            // Fórmula: Valor de columna +1DE - 0.1
-            const lmsPE = buscarLMS(DB_MINSAL[G_VALS.sexo]['PE'], G_VALS.edadMeses, false);
-            if (lmsPE) {
-                pma = lmsPE.SD1 - 0.1;
-            }
-        } else {
-            // CASO >= 5 AÑOS: Usamos Tabla IMC/Edad (IMC)
-            // Fórmula: (Valor columna +1DE IMC - 0.1) * (Talla en m)^2
-            const lmsIMC = buscarLMS(DB_MINSAL[G_VALS.sexo]['IMC'], G_VALS.edadMeses, false);
-            
-            if (lmsIMC && G_VALS.tallaActual > 0) {
-                const tallaMetros = G_VALS.tallaActual / 100;
-                pma = (lmsIMC.SD1 - 0.1) * (tallaMetros * tallaMetros);
-            }
-        }
-
-        G_VALS.pesoMax = pma;
-        document.getElementById('resPesoMax').innerText = (pma > 0) ? pma.toFixed(2) + " kg" : "-";
-
-        // 4. MUAC
+        // MUAC es especial, usamos el innerHTML para darle estilo y diagnóstico
         const resMUAC = document.getElementById('resMUAC');
-        if (cb > 0) {
-            let texto = "Normal", color = "#27ae60";
-            if (cb < 11.5) { texto = "Desnutrición Severa"; color = "#e74c3c"; } 
-            else if (cb >= 11.5 && cb < 12.5) { texto = "Desnutrición Moderada"; color = "#f39c12"; } 
-            else if (cb >= 12.5 && cb < 13.5) { texto = "Riesgo"; color = "#f1c40f"; } 
-            resMUAC.innerHTML = `<span style="color:${color}; font-size:1.2rem;">${cb.toFixed(1)} cm</span><div style="color:${color}; font-size:0.75rem; line-height:1.1; margin-top:3px;">${texto}</div>`;
-        } else {
-            resMUAC.innerHTML = "-";
-        }
-
-       
-        // 5. Peso Altura Rodilla
-        if (rodilla > 0) {
-            // Talla Estimada (Se mantiene igual, no solicitaste cambios aquí)
-            let tallaEst = (G_VALS.sexo === 'M') ? (2.22 * rodilla) + 40.54 : (2.15 * rodilla) + 43.21;
-            G_VALS.tallaAR = tallaEst;
-            document.getElementById('resTallaAR').innerText = tallaEst.toFixed(1) + " cm";
+        if (KPI.muac > 0) {
+            let texto = "Normal", color = "#27ae60"; 
             
-            // Peso Estimado (Fórmulas actualizadas)
-            if(cb > 0) {
-                let pesoEst = 0;
-                if (G_VALS.sexo === 'M') {
-                    // Hombres: (rodilla * 0.68) + (CB * 2.64) - 50.08
-                    pesoEst = (rodilla * 0.68) + (cb * 2.64) - 50.08;
-                } else {
-                    // Mujeres: (rodilla * 0.77) + (CB * 2.47) - 50.16
-                    pesoEst = (rodilla * 0.77) + (cb * 2.47) - 50.16;
-                }
+            // Lógica de Clasificación MUAC 
+            if (KPI.muac < 11.5) { texto = "Desnutrición Severa"; color = "#e74c3c"; } 
+            else if (KPI.muac >= 11.5 && KPI.muac < 12.5) { texto = "Desnutrición Moderada"; color = "#f39c12"; } 
+            else if (KPI.muac >= 12.5 && KPI.muac < 13.5) { texto = "Riesgo"; color = "#f1c40f"; } 
 
-                if(pesoEst < 0) pesoEst = 0;
-                G_VALS.pesoAR = pesoEst;
-                document.getElementById('resPesoAR').innerText = pesoEst.toFixed(1) + " kg";
-            } else {
-                document.getElementById('resPesoAR').innerText = "Falta CB"; 
-            }
+            resMUAC.innerHTML = `<span style="color:${color}; font-size:1.4rem; font-weight: bold;">${KPI.muac.toFixed(1)} cm</span><div style="color:${color}; font-size:0.8rem; line-height:1.1; margin-top:3px;">${texto}</div>`;
         } else {
-            document.getElementById('resTallaAR').innerText = "-";
-            document.getElementById('resPesoAR').innerText = "-";
+            resMUAC.innerText = "-";
         }
-
-        // I. ACTUALIZAR CÁLCULOS DE ENERGÍA Y MACROS
-        // Al actualizar G_VALS.edadMeses aquí, calcularEnergia() usará automáticamente la edad corregida
-        actualizarVisibilidadFormula();
     }
 
-    // --- 5. ENERGÍA ---
-
-
-    function calcularEnergia() {
-        const formula = document.getElementById('selFormula').value;
-        const tipoPeso = document.getElementById('selPesoType').value;
+    // --- B. RENDERIZADO DE ENERGÍA Y FACTORES (SECCIÓN FALTANTE) ---
+    if (ENER && ENER.ok) {
         
-        // 1. Determinar Peso a usar
-        let pesoU = (tipoPeso === 'actual') ? G_VALS.pesoActual : 
-                    (tipoPeso === 'ideal') ? G_VALS.pesoIdeal : 
-                    (tipoPeso === 'ar') ? G_VALS.pesoAR : G_VALS.pesoMax;
-        
-        G_VALS.pesoUsado = pesoU;
-
-        // Validación inicial
-        if (!pesoU || pesoU <= 0) {
-            document.getElementById('resEnergiaTotal').innerText = "-";
-            G_VALS.kcalTotal = 0;
-            calcularMacros();
-            return;
+        // 1. REQUERIMIENTO TOTAL (resEnergiaTotal)
+        const elTotal = document.getElementById('resEnergiaTotal');
+        if (elTotal) {
+            elTotal.innerText = ENER.energiaTotal ? `${ENER.energiaTotal} kcal` : "- kcal";
         }
 
-        let kcalTotal = 0;
-        let TMB = 0; 
-        
-        // Cálculo TMB Base (Schofield/FAO usan TMB similar como base para ecuaciones genéricas)
-        if (G_VALS.sexo === 'M') TMB = (59.512 * pesoU) - 30.4; else TMB = (58.317 * pesoU) - 31.1;
-
-        // Factor Crecimiento (usado visualmente)
-        let fc = interpolar(DB_CRECIMIENTO, G_VALS.edadMeses);
-        document.getElementById('fCrecimiento').value = fc.toFixed(1) + " kcal (Ref)";
-
-        // --- BLOQUE DE FÓRMULAS ---
-
-        // ==========================================
-        // 1. MINSAL 2015 (Tu lógica personalizada)
-        // ==========================================
-        if (formula === 'minsal') {
-            const meses = G_VALS.edadMeses;
-            const anos = Math.floor(meses / 12);
-            let kcalPorKg = 0;
-
-            // A. Menor de 1 año (Anexo 9)
-            if (meses < 12) {
-                const row = DB_ENERGIA_MINSAL_INFANT[meses] || DB_ENERGIA_MINSAL_INFANT[11];
-                kcalPorKg = (G_VALS.sexo === 'M') ? row.M : row.F;
-                // Calculo: Energía tabla * Peso Actual
-                kcalTotal = kcalPorKg * pesoU;
-            } 
-            // B. Mayor o igual a 1 año (Anexo 10)
-            else {
-                let lookupYear = anos;
-                if (lookupYear > 17) lookupYear = 17;
-                
-                const row = DB_ENERGIA_MINSAL_CHILD[lookupYear];
-                if (row) {
-                    kcalPorKg = (G_VALS.sexo === 'M') ? row.M : row.F;
-                }
-
-                // 1. Energía Base (Tabla * Peso)
-                const energiaBase = kcalPorKg * pesoU;
-                
-                // 2. Ajuste por actividad (Suma o Resta porcentaje)
-                const actividad = document.getElementById('minsalTipoActividad').value;
-                const pctInput = parseFloat(document.getElementById('minsalPorcentaje').value) || 0;
-                const porcentaje = pctInput / 100;
-
-                if (actividad === 'sedentario') {
-                    // Restar porcentaje
-                    kcalTotal = energiaBase * (1 - porcentaje);
-                } else if (actividad === 'activo') {
-                    // Sumar porcentaje
-                    kcalTotal = energiaBase * (1 + porcentaje);
-                } else {
-                    // No aplicar (Mantiene base)
-                    kcalTotal = energiaBase;
-                }
-            }
-        } 
-        // ==========================================
-        // 2. FAO 2004 ABREVIADA
-        // ==========================================
-        else if (formula === 'fao_abr') {
-            const meses = G_VALS.edadMeses;
-            const anos = Math.floor(meses / 12);
-            let kcalPorKg = 0;
-
-            // CASO A: MENOR DE 1 AÑO (Depende de Alimentación)
-            if (meses < 12) {
-                let tipoAli = document.getElementById('tipoAlimentacion').value;
-                if (!DB_FAO_INFANT_FEED[tipoAli]) tipoAli = 'LM'; // Fallback
-
-                const table = DB_FAO_INFANT_FEED[tipoAli];
-                const row = table[meses] || table[11];
-                
-                kcalPorKg = (G_VALS.sexo === 'M') ? row.M : row.F;
-                kcalTotal = kcalPorKg * pesoU;
-            }
-            // CASO B: MAYOR DE 1 AÑO (Usa tabla general + Actividad Minsal como ajuste)
-            else {
-                let lookupYear = anos;
-                if (lookupYear > 17) lookupYear = 17;
-
-                const row = DB_FAO_CHILD[lookupYear];
-                if (row) {
-                    kcalPorKg = (G_VALS.sexo === 'M') ? row.M : row.F;
-                }
-
-                const energiaBase = kcalPorKg * pesoU;
-                
-                // Reutilizamos inputs de actividad Minsal para ajustar FAO si se desea
-                const actividad = document.getElementById('minsalTipoActividad').value;
-                const pctInput = parseFloat(document.getElementById('minsalPorcentaje').value) || 0;
-                const porcentaje = pctInput / 100;
-
-                if (actividad === 'sedentario') kcalTotal = energiaBase * (1 - porcentaje);
-                else if (actividad === 'activo') kcalTotal = energiaBase * (1 + porcentaje);
-                else kcalTotal = energiaBase;
-            }
-        }
-        // ==========================================
-        // 3. FAO 2004 NO ABREVIADA (Factorial)
-        // ==========================================
-        else if (formula === 'fao_no_abr') {
-            const meses = G_VALS.edadMeses;
-            const sexo = G_VALS.sexo;
-
-            // 1. Calcular Crecimiento (Tabla específica)
-            const growthRow = DB_FAO_GROWTH_DATA.find(r => 
-                meses >= r.min && meses < r.max && r.sex === sexo
-            );
-            
-            let valCrecimiento = 0;
-            if (growthRow) {
-                valCrecimiento = growthRow.gain * growthRow.cost;
-            }
-            document.getElementById('fCrecimiento').value = valCrecimiento.toFixed(2) + " kcal";
-
-            // CASO A: MENOR DE 1 AÑO
-            if (meses < 12) {
-                const tipoAli = document.getElementById('tipoAlimentacion').value;
-                let base = 0;
-
-                if (tipoAli === 'LM') base = (92.8 * pesoU) - 152.0;
-                else if (tipoAli === 'FL') base = (82.6 * pesoU) - 29.0;
-                else base = (88.6 * pesoU) - 99.4; // Mixta
-
-                kcalTotal = base + valCrecimiento;
-            } 
-            // CASO B: MAYOR DE 1 AÑO (Ecuaciones Cuadráticas + Actividad)
-            else {
-                let base = 0;
-                if (sexo === 'M') base = 310.2 + (63.3 * pesoU) - (0.263 * pesoU * pesoU);
-                else base = 263.4 + (65.3 * pesoU) - (0.454 * pesoU * pesoU);
-
-                // Ajuste Actividad
-                const actividad = document.getElementById('minsalTipoActividad').value;
-                const pctInput = parseFloat(document.getElementById('minsalPorcentaje').value) || 0;
-                const porcentaje = pctInput / 100;
-
-                if (actividad === 'sedentario') kcalTotal = base * (1 - porcentaje);
-                else if (actividad === 'activo') kcalTotal = base * (1 + porcentaje);
-                else kcalTotal = base;
-            }
-        }
-        // ==========================================
-        // 4. SCHOFIELD 1985
-        // ==========================================
-        else if (formula === 'schofield') {
-            const meses = G_VALS.edadMeses;
-            const anos = meses / 12; 
-            const sexo = G_VALS.sexo;
-
-            // 1. Obtener talla en Metros
-            const tipoTalla = document.getElementById('selTallaType').value;
-            let tallaCm = (tipoTalla === 'actual') ? G_VALS.tallaActual : 
-                          (tipoTalla === 'ideal') ? G_VALS.tallaIdeal : G_VALS.tallaAR;
-            
-            if (!tallaCm || tallaCm <= 0) tallaCm = 0;
-            const tallaM = tallaCm / 100;
-
-            // 2. Calcular TMB
-            let TMB_Schofield = 0;
-
-            if (sexo === 'M') {
-                if (anos < 3) TMB_Schofield = (0.167 * pesoU) + (1517.4 * tallaM) - 617.6;
-                else if (anos >= 3 && anos < 10) TMB_Schofield = (19.6 * pesoU) + (130.3 * tallaM) + 414.9;
-                else TMB_Schofield = (16.25 * pesoU) + (137.2 * tallaM) + 515.5;
-            } else {
-                if (anos < 3) TMB_Schofield = (16.25 * pesoU) + (1023.2 * tallaM) - 413.5;
-                else if (anos >= 3 && anos < 10) TMB_Schofield = (16.97 * pesoU) + (161.8 * tallaM) + 371.2;
-                else TMB_Schofield = (8.365 * pesoU) + (465 * tallaM) + 200;
-            }
-
-            // 3. Factores Clínicos
+        // 2. FACTOR FINAL (Factor Actividad * Factor Patológico)
+        const elFinal = document.getElementById('fFinal');
+        if (elFinal) {
+            // El Factor Final se calcula en el UI para ahorrar cálculo en el Core, 
+            // ya que solo necesita leer los selects del DOM.
             const fPat = parseFloat(document.getElementById('fPatologico').value) || 1;
             const fAct = parseFloat(document.getElementById('fActividad').value) || 1;
-            
-            // Factor acumulado: 1 + excesos
-            // Ejemplo: Patologico 1.2 (+0.2) + Actividad 1.3 (+0.3) = 1.5 total
-            // O Multiplicativo: 1.2 * 1.3 = 1.56. 
-            // Usaremos Multiplicativo estándar clínico o la suma de excesos según prefieras. 
-            // Tu código anterior tenía lógica de suma de factores, aquí uso multiplicativo directo que es más común en Schofield clínico:
-            let factorFinal = fPat * fAct;
-            
-            document.getElementById('fFinal').value = factorFinal.toFixed(2);
-
-            // 4. Crecimiento (Tabla FAO como referencia)
-            const growthRow = DB_FAO_GROWTH_DATA.find(r => 
-                meses >= r.min && meses < r.max && r.sex === sexo
-            );
-            let valCrecimiento = 0;
-            if (growthRow) valCrecimiento = growthRow.gain * growthRow.cost;
-            document.getElementById('fCrecimiento').value = valCrecimiento.toFixed(2) + " kcal";
-
-            kcalTotal = (TMB_Schofield * factorFinal) + valCrecimiento;
+            elFinal.value = (fPat * fAct).toFixed(2);
         }
-
-        // === MOSTRAR RESULTADO ===
-        if (kcalTotal < 0) kcalTotal = 0; // Evitar negativos por errores de formula
-        G_VALS.kcalTotal = kcalTotal;
-        document.getElementById('resEnergiaTotal').innerText = kcalTotal > 0 ? kcalTotal.toFixed(0) + " kcal" : "-";
         
-        calcularMacros();
-    }
-
-    // --- 6. CÁLCULO MACRONUTRIENTES ---
-
-
-    // --- 6. CÁLCULO MACRONUTRIENTES (LÓGICA FINAL CONFIRMADA) ---
-
-    function calcularMacros() {
-        const totalKcal = G_VALS.kcalTotal;
-        const peso = G_VALS.pesoUsado;
-
-        // Validación
-        if (totalKcal <= 0 || peso <= 0) {
-            ['prot', 'lip', 'carb'].forEach(nut => {
-                document.getElementById(`${nut}Kcal`).innerText = '-';
-                document.getElementById(`${nut}Grams`).innerText = '-'; 
-                document.getElementById(`${nut}Pct`).innerText = '-';
-                document.getElementById(`${nut}Gkg`).innerText = '-';
-            });
-            document.getElementById('carbParam').innerText = '-';
-            return;
+        // 3. FACTOR CRECIMIENTO (Ahora se lee desde el objeto ENER)
+        const elCrec = document.getElementById('fCrecimiento');
+        if (elCrec) {
+            if (ENER.valCrecimiento !== undefined && ENER.valCrecimiento > 0) {
+                 elCrec.value = ENER.valCrecimiento.toFixed(2) + " kcal";
+            } else {
+                 elCrec.value = "-";
+            }
         }
-
-        // 1. PROTEÍNAS
-        const methodProt = document.getElementById('selMetodoProt').value;
-        const inputProt = document.getElementById('protPctInput');
         
-        let protG = 0, protKcal = 0, protPct = 0, protGkg = 0;
+    } else {
+        // Limpiar los campos si no hay datos de energía válidos
+        if (document.getElementById('resEnergiaTotal')) 
+            document.getElementById('resEnergiaTotal').innerText = "- kcal";
+        if (document.getElementById('fCrecimiento')) 
+            document.getElementById('fCrecimiento').value = "-";
+        if (document.getElementById('fFinal')) 
+            document.getElementById('fFinal').value = "0";
+    }
+}
 
-        // === CASO A: SELECCIÓN POR PORCENTAJE ===
-        if (methodProt === 'percent') {
-            let val = parseFloat(inputProt.value);
-            if (val > 0 && val <= 100) {
-                protPct = val;
-                
-                // 1. Kcal: (Porcentaje * Total) / 100
-                protKcal = (totalKcal * protPct) / 100; 
-                
-                // 2. Gramos: Kcal / 4
-                protG = protKcal / 4; 
-                
-                // 3. g/kg/d: Gramos / Peso
-                protGkg = protG / peso;
-            }
-        } 
-        // === CASO B y C: SELECCIÓN POR TABLA (MINSAL o FAO) ===
-        else {
-            let requerimientoSeguro = 0;
-            let factorDigestibilidad = 1.0; 
-
-            // Lógica MINSAL
-            if (methodProt === 'minsal') {
-                const anos = G_VALS.edadMeses / 12;
-                // Tabla Rango MINSAL
-                const rango = DB_PROT_MINSAL_RANGES.find(r => anos <= r.max);
-                requerimientoSeguro = rango ? rango.val : 0.8;
-                // Digestibilidad
-                factorDigestibilidad = (G_VALS.edadMeses < 6) ? 1.0 : 1.2;
-                // Gramos = (Req * Peso) * Digestibilidad
-                protG = (requerimientoSeguro * peso) * factorDigestibilidad;
-            }
-            // Lógica FAO
-            else if (methodProt === 'fao') {
-                const meses = G_VALS.edadMeses;
-                const anos = meses / 12; 
-                // Tabla FAO Interpolada
-                if (meses < 6) {
-                    requerimientoSeguro = interpolar(DB_PROT_FAO_2007.infant, meses);
-                    factorDigestibilidad = 1.0;
-                } else if (meses >= 6 && anos <= 10) {
-                    requerimientoSeguro = interpolar(DB_PROT_FAO_2007.child, anos);
-                    factorDigestibilidad = 1.2;
-                } else {
-                    let tablaSexo = (G_VALS.sexo === 'M') ? DB_PROT_FAO_2007.adolescent.M : DB_PROT_FAO_2007.adolescent.F;
-                    let edadBusqueda = (anos > 18) ? 18 : anos;
-                    requerimientoSeguro = interpolar(tablaSexo, edadBusqueda);
-                    factorDigestibilidad = 1.2;
-                }
-                // Gramos = (Req * Peso) * Digestibilidad
-                protG = (requerimientoSeguro * peso) * factorDigestibilidad;
-            }
-
-            // Derivados para Tablas (Inverso al porcentaje)
-            protKcal = protG * 4;                   // Kcal = Gramos * 4
-            protPct = (protKcal * 100) / totalKcal; // % = (Kcal * 100) / Total
-            protGkg = protG / peso;                 // g/kg = Gramos / Peso
-
-            inputProt.value = protPct.toFixed(2);
-        }
-
-        // 2. LÍPIDOS
-        const lipPct = parseFloat(document.getElementById('selLipidosPct').value) || 0;
-        let lipKcal = (totalKcal * lipPct) / 100;
-        let lipG = lipKcal / 9;
-        let lipGkg = lipG / peso;
-
-        // 3. CARBOHIDRATOS
-        let carbPct = 100 - protPct - lipPct;
-        if (carbPct < 0) carbPct = 0;
-        let carbKcal = (totalKcal * carbPct) / 100;
-        let carbG = carbKcal / 4;
-        let carbGkg = carbG / peso;
-
-
-        // --- ACTUALIZAR UI ---
-        document.getElementById('protKcal').innerText = protKcal.toFixed(0);
-        document.getElementById('protGkg').innerText = protGkg.toFixed(2);
-
-        document.getElementById('lipKcal').innerText = lipKcal.toFixed(0);
-        document.getElementById('lipPct').innerText = lipPct.toFixed(1) + "%";
-        document.getElementById('lipGkg').innerText = lipGkg.toFixed(2);
-
-        document.getElementById('carbParam').innerText = carbPct.toFixed(1) + "%";
-        document.getElementById('carbKcal').innerText = carbKcal.toFixed(0);
-        document.getElementById('carbPct').innerText = carbPct.toFixed(1) + "%";
-        document.getElementById('carbGkg').innerText = carbGkg.toFixed(2);
-
-        document.getElementById('protGrams').innerText = protG.toFixed(1);
-        document.getElementById('lipGrams').innerText = lipG.toFixed(1);
-        document.getElementById('carbGrams').innerText = carbG.toFixed(1);
+function renderMacros(MACR) {
+    if (!MACR || !MACR.ok || !MACR.resultado) {
+        ['prot', 'lip', 'carb'].forEach(n => {
+            const elKcal = document.getElementById(`${n}Kcal`);
+            if(elKcal) elKcal.innerText = "-";
+        });
+        return;
     }
 
-    // --- LÓGICA NUEVA: MICRONUTRIENTES ---
+    const R = MACR.resultado;
+    const setTxt = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.innerText = val;
+    };
 
-    /**
-     * Determina la clave de edad para buscar en los JSON de Vitaminas/Minerales
-     */
-    function obtenerRangoEdadKey(meses) {
-        if (meses < 7) return "0-6_meses";
-        if (meses >= 7 && meses < 12) return "7-12_meses";
-        if (meses >= 12 && meses < 48) return "1-3_anios";
-        if (meses >= 48 && meses < 108) return "4-8_anios";
-        if (meses >= 108 && meses < 168) return "9-13_anios";
-        if (meses >= 168) return "14-18_anios";
-        return null;
+    // PROTEÍNA
+    setTxt('protKcal', R.protKcal);
+    setTxt('protGkg', R.protGkg);
+    setTxt('protGrams', R.protGrams);
+    
+    // Si estamos en modo porcentaje, mostramos el valor en el texto visual si existe
+    // Si no, el input ya tiene el valor porque es editable
+    const inputProt = document.getElementById('protPctInput');
+    if (inputProt && document.getElementById('selMetodoProt').value !== 'percent') {
+        inputProt.value = R.protPct; // Solo sobrescribimos si es calculado automáticamente
     }
 
-    function formatearNombreNutriente(key) {
-        const partes = key.split('_');
-        const unidad = partes.pop();
-        let nombre = partes.join(' ');
-        nombre = nombre.charAt(0).toUpperCase() + nombre.slice(1);
-        return { nombre, unidad };
+    // LÍPIDOS
+    setTxt('lipKcal', R.lipKcal);
+    setTxt('lipPct', R.lipPct + "%");
+    setTxt('lipGkg', R.lipGkg);
+    setTxt('lipGrams', R.lipGrams);
+
+    // CARBOHIDRATOS
+    setTxt('carbParam', R.carbPct + "%");
+    setTxt('carbKcal', R.carbKcal);
+    setTxt('carbPct', R.carbPct + "%");
+    setTxt('carbGkg', R.carbGkg);
+    setTxt('carbGrams', R.carbGrams);
+}
+
+function renderMicronutrientes(MICRO) {
+    const loader = document.getElementById('micro-loader');
+    const content = document.getElementById('micro-content');
+    const divVit = document.getElementById('gridVitaminas');
+    const divMin = document.getElementById('gridMinerales');
+
+    if (!MICRO || !MICRO.ok) {
+        if (loader) loader.style.display = 'block';
+        if (content) content.style.display = 'none';
+        return;
     }
 
-    function resolverValorPorSexo(valor, sexoInput) {
-        if (typeof valor === 'number') return valor;
-        if (typeof valor === 'object' && valor !== null) {
-            const keySexo = (sexoInput === 'M') ? 'ninos' : 'ninas';
-            return valor[keySexo] || '-';
-        }
-        return '-';
-    }
+    if (loader) loader.style.display = 'none';
+    if (content) content.style.display = 'block';
 
-    function crearMicroTarjeta(key, rawValue, sexo) {
-        const { nombre, unidad } = formatearNombreNutriente(key);
-        const valorFinal = resolverValorPorSexo(rawValue, sexo);
-
-        return `
+    const generarHTMLCards = (lista) => {
+        return lista.map(item => `
             <div class="micro-card">
-                <span class="micro-label">${nombre}</span>
+                <span class="micro-name">${item.nombre}</span>
                 <span class="micro-val">
-                    ${valorFinal}<span class="micro-unit">${unidad}</span>
+                    ${item.valor}
+                    <span class="micro-unit">${item.unidad}</span>
                 </span>
             </div>
-        `;
+        `).join('');
+    };
+
+    if (divVit && MICRO.vitaminas) divVit.innerHTML = generarHTMLCards(MICRO.vitaminas);
+    if (divMin && MICRO.minerales) divMin.innerHTML = generarHTMLCards(MICRO.minerales);
+}
+
+function renderVisibilidadFormula(EDAD) { 
+    const formula = document.getElementById('selFormula').value;
+    const edadMeses = EDAD.edadUsadaMeses;
+
+    // Elementos DOM
+    const minsalGroup = document.querySelectorAll('.param-minsal'); 
+    const clinicalGroup = document.querySelectorAll('.param-clinico');
+    const growthGroup = document.querySelectorAll('.param-crecimiento');
+    const feedingGroup = document.querySelectorAll('.param-alimentacion');
+    const actSelect = document.getElementById('minsalTipoActividad');
+    const pctSelect = document.getElementById('minsalPorcentaje'); 
+    const feedSelect = document.getElementById('tipoAlimentacion');
+
+    // 1. LIMPIEZA TOTAL: Ocultar todo y resetear estados
+    [...minsalGroup, ...clinicalGroup, ...growthGroup, ...feedingGroup].forEach(el => el.classList.add('hidden-param'));
+    if (actSelect) actSelect.removeAttribute('disabled');
+    if (pctSelect) pctSelect.removeAttribute('disabled');
+    if (feedSelect) feedSelect.removeAttribute('disabled');
+
+
+    // 2. APLICACIÓN DE REGLAS POR FÓRMULA Y EDAD (Vista)
+
+    // --- Schofield 1985 (Requiere Factores Clínicos y Crecimiento) ---
+    if (formula === 'schofield') {
+        clinicalGroup.forEach(el => el.classList.remove('hidden-param'));
+        growthGroup.forEach(el => el.classList.remove('hidden-param'));
+    } 
+    
+    // --- Minsal 2015, FAO Abreviada, FAO No Abreviada (Reglas condicionales por edad) ---
+    else if (formula === 'minsal' || formula === 'fao_abr' || formula === 'fao_no_abr') {
+        
+        // Si la edad es MENOR de 1 año (0 - 11 meses)
+        if (edadMeses < 12) {
+            
+            // Regla 1 (Tipo de Alimentación): FAO Abr y FAO No Abr piden Alimentación.
+            if (formula === 'fao_abr' || formula === 'fao_no_abr') {
+                feedingGroup.forEach(el => el.classList.remove('hidden-param'));
+            }
+            
+            // Minsal: Muestra inputs de actividad/porcentaje para bloquear (Regla 2)
+            if (formula === 'minsal' && actSelect) {
+                minsalGroup.forEach(el => el.classList.remove('hidden-param')); 
+                actSelect.value = "no_aplica";
+                actSelect.setAttribute('disabled', 'true');
+                if (pctSelect) {
+                   pctSelect.value = "0";
+                   pctSelect.setAttribute('disabled', 'true');
+                }
+            }
+            
+            // FAO No Abreviada: Pide Factor Crecimiento
+            if (formula === 'fao_no_abr') {
+                growthGroup.forEach(el => el.classList.remove('hidden-param'));
+            }
+            
+        } 
+        // Si la edad es MAYOR O IGUAL a 1 año (>= 12 meses)
+        else {
+            // Minsal, FAO Abr y FAO No Abr: Usan Tipo de Actividad/Porcentaje
+            minsalGroup.forEach(el => el.classList.remove('hidden-param'));
+            
+            // FAO No Abreviada: Pide Factor Crecimiento (y Actividad)
+            if (formula === 'fao_no_abr') {
+                growthGroup.forEach(el => el.classList.remove('hidden-param'));
+            }
+        }
+    } 
+
+    // 3. BLOQUEO FINAL DE TIPO ALIMENTACIÓN (Regla: NA invisible si < 1 año)
+    let naOption = feedSelect ? feedSelect.querySelector('option[value="NA"]') : null;
+    
+    if (feedSelect && edadMeses >= 12) {
+        // Mayores de 1 año: Bloquear el select y forzar NA
+        feedSelect.value = "NA";
+        feedSelect.setAttribute('disabled', 'true');
+        if(naOption) naOption.style.display = 'block'; 
+    } else if (feedSelect) {
+        // Menores de 1 año: Ocultar la opción NA (Problema 1)
+        if(naOption) naOption.style.display = 'none'; 
+        if (feedSelect.value === 'NA') feedSelect.value = 'LM'; // Asegurar selección válida
     }
+}
 
-    /**
-     * Función Principal - AHORA CON VALIDACIÓN DE FECHA
-     */
-    function renderMicronutrientes() {
-        const loader = document.getElementById('micro-loader');
-        const content = document.getElementById('micro-content');
-        const fNacInput = document.getElementById('fNac').value;
-
-        // --- CORRECCIÓN: Si no hay fecha escrita, detenemos todo aquí ---
-        if (!fNacInput) {
-            loader.style.display = 'block';
-            content.style.display = 'none';
-            return; // Salimos de la función
-        }
-
-        // Si hay fecha, procedemos con los cálculos
-        if (!G_VALS || G_VALS.edadMeses === undefined) return;
-
-        const meses = G_VALS.edadMeses;
-        const sexo = G_VALS.sexo;
-        const keyEdad = obtenerRangoEdadKey(meses);
-        
-        const containerVit = document.getElementById('gridVitaminas');
-        const containerMin = document.getElementById('gridMinerales');
-
-        if (!keyEdad) {
-            loader.style.display = 'block';
-            content.style.display = 'none';
-            loader.innerHTML = '<i class="fas fa-exclamation-circle"></i> Edad fuera de rango para micronutrientes';
-            return;
-        }
-
-        const dataVit = DB_Vitaminas.find(r => r.edad === keyEdad);
-        const dataMin = DB_Minerales.find(r => r.edad === keyEdad);
-
-        if (dataVit && dataMin) {
-            loader.style.display = 'none';
-            content.style.display = 'block';
-
-            let htmlVit = '';
-            for (const [key, value] of Object.entries(dataVit.vitaminas)) {
-                htmlVit += crearMicroTarjeta(key, value, sexo);
-            }
-            containerVit.innerHTML = htmlVit;
-
-            let htmlMin = '';
-            for (const [key, value] of Object.entries(dataMin.minerales)) {
-                htmlMin += crearMicroTarjeta(key, value, sexo);
-            }
-            containerMin.innerHTML = htmlMin;
-
-        } else {
-            loader.style.display = 'block';
-            content.style.display = 'none';
-            loader.innerHTML = 'Datos no encontrados para este rango etario.';
-        }
-    }
-
-    // --- LISTENER GLOBAL ---
-    document.addEventListener('DOMContentLoaded', () => {
-        const inputsToWatch = ['fNac', 'fEval', 'sexo', 'switchCorregir', 'semGestacion'];
-        
-        inputsToWatch.forEach(id => {
-            const el = document.getElementById(id);
-            if (el) {
-                el.addEventListener('change', () => setTimeout(renderMicronutrientes, 50)); 
-                el.addEventListener('input', () => setTimeout(renderMicronutrientes, 50));
-            }
-        });
-        
-        // Ejecución inicial
-        setTimeout(renderMicronutrientes, 500);
-    });
-
-
-    actualizarVisibilidadFormula();
+// Función Maestra de Renderizado
+// Ahora acepta KPI explícitamente en los argumentos
+function renderTodo(EDAD, ANTRO, DIAG, ENER, MACR, KPI, MICRO) {
+    renderEdad(EDAD);
+    
+    // Pasamos EDAD para controlar visibilidad (ej: IMC < 5 años)
+    renderAntropometria(EDAD, ANTRO); 
+    
+    // Pasamos EDAD y ANTRO para reglas visuales (ej: P/T > 120cm)
+    renderDiagnosticos(EDAD, DIAG, ANTRO);
+    
+    // Pasamos KPI directamente, sin usar variables globales raras
+    renderEnergia(ENER, KPI);
+    
+    renderMacros(MACR);
+    
+    // Actualizamos el formulario dinámico
+    renderVisibilidadFormula(EDAD);
+    
+    // Renderizamos tu nuevo módulo
+    renderMicronutrientes(MICRO);
+}
 </script>
+
+<script id="core-module">
+// ------------------------------------------------------------
+// FUNCIONES DE INTERACCIÓN (Ahora incluidas para evitar errores)
+// ------------------------------------------------------------
+function checkProtMethod() {
+    // ID corregido: selMetodoProt
+    const metodo = document.getElementById('selMetodoProt').value;
+    const inputPct = document.getElementById('protPctInput');
+    
+    if (metodo === 'percent') {
+        // Habilitar modo manual
+        inputPct.disabled = false;
+        inputPct.placeholder = "Ingrese %";
+        inputPct.focus();
+        // No calculamos inmediatamente, esperamos a que el usuario escriba
+    } else {
+        // Modo tablas (Minsal/FAO)
+        inputPct.disabled = true;
+        inputPct.value = "";
+        inputPct.placeholder = "-";
+        calcularTodo(); // Recalcular automático
+    }
+}
+
+function validarYCalcularProt() {
+    // Se ejecuta al escribir en el input de porcentaje
+    const metodo = document.getElementById('selMetodoProt').value;
+    if (metodo === 'percent') {
+        calcularTodo();
+    }
+}
+
+function actualizarVisibilidadFormula() {
+    // 1. Obtener datos necesarios
+    const EDAD = procesarEdad(); 
+    
+    // 2. Llama a la VISTA para actualizar el DOM (Separación de Responsabilidades)
+    if (typeof renderVisibilidadFormula === 'function') {
+        renderVisibilidadFormula(EDAD);
+    }
+    
+    // 3. Recalcular toda la lógica matemática con los nuevos inputs visibles/activos
+    calcularTodo();
+}
+
+function checkMinsalActivity() {
+    const act = document.getElementById('minsalTipoActividad').value;
+    const pctSelect = document.getElementById('minsalPorcentaje');
+    
+    // Rule: Si selecciona "No aplica", forzar Porcentaje a 0% y bloquearlo.
+    if (act === 'no_aplica') {
+        if(pctSelect) {
+            pctSelect.value = "0";
+            pctSelect.setAttribute('disabled', 'true');
+        }
+    } else {
+        if(pctSelect) pctSelect.removeAttribute('disabled');
+    }
+    // Llama al ciclo completo para recalcular la energía
+    calcularTodo();
+}
+
+// ------------------------------------------------------------
+// CORE-MODULE: Función principal del sistema
+// ------------------------------------------------------------
+function calcularTodo() {
+    limpiarUI();
+
+    // 1. Procesar Módulos Base
+    const EDAD = procesarEdad();
+    const ANTRO = procesarAntropometria(); 
+    const sexo = document.getElementById('sexo').value; // Necesario para estimaciones
+    
+    // Objeto KPI Base
+    let KPI = { ok: false, pesoIdeal: 0, pesoMax: 0, pesoAR: 0, tallaIdeal: 0, tallaAR: 0, muac: 0 };
+
+    // 2. Calcular KPIs Independientes (Talla Ideal / Peso Ideal según Edad)
+    if (EDAD.ok) {
+        // ... (Tu lógica de Talla Ideal y Peso Ideal <5 vs >5 años se mantiene igual aquí) ...
+        const tablaTE = obtenerTablaLMS("TE", sexo); 
+        const lmsTE = buscarLMS(tablaTE, EDAD.edadUsadaMeses, false);
+        if (lmsTE) KPI.tallaIdeal = lmsTE.Mediana;
+
+        if (EDAD.edadUsadaMeses < 60) {
+            const tablaPE = obtenerTablaLMS("PE", sexo);
+            const lmsPE = buscarLMS(tablaPE, EDAD.edadUsadaMeses, false);
+            if (lmsPE) KPI.pesoIdeal = lmsPE.Mediana;
+        } else {
+            if (ANTRO.talla > 0) {
+                const tablaIMC = obtenerTablaLMS("IMC", sexo);
+                const lmsIMC = buscarLMS(tablaIMC, EDAD.edadUsadaMeses, false);
+                if (lmsIMC) {
+                    const tallaM = ANTRO.talla / 100;
+                    KPI.pesoIdeal = lmsIMC.Mediana * (tallaM * tallaM);
+                }
+            }
+        }
+        // Lógica corregida para PMA (Peso Máximo Aceptable)
+        if (EDAD.edadUsadaMeses < 60) {
+            // < 5 años: Usamos SD1 de Peso/Edad
+            const tablaPE = obtenerTablaLMS("PE", sexo);
+            const lmsPE = buscarLMS(tablaPE, EDAD.edadUsadaMeses, false);
+            if (lmsPE) {
+                KPI.pesoMax = lmsPE.SD1 - 0.1;
+            }
+        } else {
+            // >= 5 años: Usamos SD1 de IMC/Edad
+            if (ANTRO.talla > 0) {
+                const tablaIMC = obtenerTablaLMS("IMC", sexo);
+                const lmsIMC = buscarLMS(tablaIMC, EDAD.edadUsadaMeses, false);
+                if (lmsIMC) {
+                    const tallaM = ANTRO.talla / 100;
+                    KPI.pesoMax = (lmsIMC.SD1 - 0.1) * (tallaM * tallaM);
+                }
+            }
+        }
+    }
+
+    // 3. CALCULAR ESTIMACIONES (MUAC / AR) - AHORA LLAMAMOS AL MÓDULO, NO CALCULAMOS AQUÍ
+    if (ANTRO.ok) {
+        KPI.ok = true;
+        // ¡Aquí está la magia de la separación de responsabilidades!
+        const estimaciones = procesarEstimaciones(ANTRO, sexo);
+        
+        // Fusionamos los resultados en el KPI
+        KPI.muac = estimaciones.muac;
+        KPI.tallaAR = estimaciones.tallaAR;
+        KPI.pesoAR = estimaciones.pesoAR;
+    }
+
+    // 4. Resto del flujo (Diagnósticos, Energía, Macros, Render)
+    const DIAG = procesarDiagnosticos(EDAD, ANTRO);
+    const ENER = procesarEnergia(EDAD, ANTRO, KPI);
+    const MACR = procesarMacros(EDAD, ANTRO, ENER);
+    const MICRO = procesarMicronutrientes(EDAD, document.getElementById('sexo').value);
+
+    renderTodo(EDAD, ANTRO, DIAG, ENER, MACR, KPI, MICRO);
+}
+
+
+
+// --- Exponer funciones al HTML (window) ---
+window.calcularTodo = calcularTodo;
+window.toggleCorreccion = () => {
+    const check = document.getElementById('switchCorregir').checked;
+    const panel = document.getElementById('panelExtras');
+    if(panel) panel.classList.toggle('active', check);
+    calcularTodo();
+};
+
+// Exportamos las funciones de interacción que el HTML necesita
+window.checkProtMethod = checkProtMethod;
+window.validarYCalcularProt = validarYCalcularProt;
+
+// Alias para eventos del HTML (para compatibilidad con tu código existente)
+window.calcularEnergia = calcularTodo;
+window.actualizarVisibilidadFormula = actualizarVisibilidadFormula;
+window.checkMinsalActivity = checkMinsalActivity;
+
+
+
+
+// Inicialización automática al cargar
+document.addEventListener('DOMContentLoaded', () => {
+    const fEval = document.getElementById('fEval');
+    if (fEval) fEval.valueAsDate = new Date();
+});
+
+
+</script>
+
 
 </body>
 </html>
